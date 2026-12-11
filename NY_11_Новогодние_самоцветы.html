@@ -1,0 +1,400 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 11: Новогодние самоцветы (Три в ряд)</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #140b24;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(135deg, #1d1035, #2e1854);
+            border: 3px solid #f72585;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(247, 37, 133, 0.3);
+            cursor: pointer;
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="460" height="540"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const rows = 7;
+    const cols = 7;
+    const cellSize = 56;
+    const offsetX = (canvas.width - cols * cellSize) / 2;
+    const offsetY = 95;
+
+    let score = 0;
+    let movesLeft = 25;
+    let gameOver = false;
+    let selected = null;
+    let isBusy = false;
+
+    const types = new Array('red_ball', 'gold_star', 'green_tree', 'blue_flake', 'purple_gift');
+    let grid = new Array();
+    let snow = new Array();
+
+    for (let i = 0; i < 40; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.7 + 0.3
+        });
+    }
+
+    function randomType() {
+        return types.at(Math.floor(Math.random() * types.length));
+    }
+
+    function getCell(r, c) {
+        return grid.at(r * cols + c);
+    }
+
+    function setCell(r, c, val) {
+        grid.splice(r * cols + c, 1, val);
+    }
+
+    function initGrid() {
+        grid = new Array();
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                let t = randomType();
+                // Избегаем готовых троек при старте
+                while (
+                    (c >= 2 && getCell(r, c - 1) === t && getCell(r, c - 2) === t) ||
+                    (r >= 2 && getCell(r - 1, c) === t && getCell(r - 2, c) === t)
+                ) {
+                    t = randomType();
+                }
+                grid.push(t);
+            }
+        }
+    }
+
+    function findMatches() {
+        let matched = new Array();
+        for (let i = 0; i < rows * cols; i++) matched.push(false);
+
+        // Проверка по горизонтали
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols - 2; c++) {
+                let t = getCell(r, c);
+                if (t && t === getCell(r, c + 1) && t === getCell(r, c + 2)) {
+                    matched.splice(r * cols + c, 1, true);
+                    matched.splice(r * cols + c + 1, 1, true);
+                    matched.splice(r * cols + c + 2, 1, true);
+                }
+            }
+        }
+
+        // Проверка по вертикали
+        for (let c = 0; c < cols; c++) {
+            for (let r = 0; r < rows - 2; r++) {
+                let t = getCell(r, c);
+                if (t && t === getCell(r + 1, c) && t === getCell(r + 2, c)) {
+                    matched.splice(r * cols + c, 1, true);
+                    matched.splice((r + 1) * cols + c, 1, true);
+                    matched.splice((r + 2) * cols + c, 1, true);
+                }
+            }
+        }
+        return matched;
+    }
+
+    function resolveMatches() {
+        const matched = findMatches();
+        let count = 0;
+        for (let i = 0; i < matched.length; i++) {
+            if (matched.at(i)) {
+                grid.splice(i, 1, null);
+                count++;
+            }
+        }
+
+        if (count > 0) {
+            isBusy = true;
+            score += count * 10;
+            setTimeout(() => {
+                dropTiles();
+                setTimeout(() => {
+                    resolveMatches();
+                }, 250);
+            }, 250);
+        } else {
+            isBusy = false;
+            if (movesLeft <= 0) {
+                gameOver = true;
+            }
+        }
+    }
+
+    function dropTiles() {
+        for (let c = 0; c < cols; c++) {
+            let emptyRow = rows - 1;
+            for (let r = rows - 1; r >= 0; r--) {
+                let val = getCell(r, c);
+                if (val !== null) {
+                    setCell(emptyRow, c, val);
+                    if (emptyRow !== r) setCell(r, c, null);
+                    emptyRow--;
+                }
+            }
+            for (let r = emptyRow; r >= 0; r--) {
+                setCell(r, c, randomType());
+            }
+        }
+    }
+
+    function handleClick(clientX, clientY) {
+        if (gameOver) {
+            score = 0;
+            movesLeft = 25;
+            gameOver = false;
+            selected = null;
+            initGrid();
+            return;
+        }
+        if (isBusy) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const mx = (clientX - rect.left) * (canvas.width / rect.width);
+        const my = (clientY - rect.top) * (canvas.height / rect.height);
+
+        const c = Math.floor((mx - offsetX) / cellSize);
+        const r = Math.floor((my - offsetY) / cellSize);
+
+        if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+
+        if (!selected) {
+            selected = { r: r, c: c };
+        } else {
+            const dist = Math.abs(selected.r - r) + Math.abs(selected.c - c);
+            if (dist === 1) {
+                // Меняем местами соседние элементы
+                const t1 = getCell(selected.r, selected.c);
+                const t2 = getCell(r, c);
+                setCell(selected.r, selected.c, t2);
+                setCell(r, c, t1);
+
+                const matches = findMatches();
+                let hasMatch = false;
+                for (let i = 0; i < matches.length; i++) {
+                    if (matches.at(i)) hasMatch = true;
+                }
+
+                if (hasMatch) {
+                    movesLeft--;
+                    selected = null;
+                    resolveMatches();
+                } else {
+                    // Возвращаем обратно, если комбинация не сложилась
+                    isBusy = true;
+                    setTimeout(() => {
+                        setCell(selected.r, selected.c, t1);
+                        setCell(r, c, t2);
+                        selected = null;
+                        isBusy = false;
+                    }, 220);
+                }
+            } else {
+                selected = { r: r, c: c };
+            }
+        }
+    }
+
+    canvas.addEventListener('mousedown', (e) => handleClick(e.clientX, e.clientY));
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        handleClick(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }, { passive: false });
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawGem(type, cx, cy) {
+        ctx.save();
+        if (type === 'red_ball') {
+            // Красный ёлочный шар
+            ctx.fillStyle = '#e63946';
+            ctx.beginPath();
+            ctx.arc(cx, cy + 2, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(cx - 4, cy - 19, 8, 5);
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.arc(cx - 6, cy - 4, 5, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (type === 'gold_star') {
+            // Золотая звезда
+            ctx.fillStyle = '#ffbe0b';
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                let outerA = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+                let innerA = outerA + Math.PI / 5;
+                let ox = cx + Math.cos(outerA) * 21;
+                let oy = cy + Math.sin(outerA) * 21;
+                let ix = cx + Math.cos(innerA) * 9;
+                let iy = cy + Math.sin(innerA) * 9;
+                if (i === 0) ctx.moveTo(ox, oy);
+                else ctx.lineTo(ox, oy);
+                ctx.lineTo(ix, iy);
+            }
+            ctx.closePath();
+            ctx.fill();
+        } else if (type === 'green_tree') {
+            // Зелёная ёлочка
+            ctx.fillStyle = '#5c4033';
+            ctx.fillRect(cx - 4, cy + 14, 8, 7);
+
+            ctx.fillStyle = '#06d6a0';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 21);
+            ctx.lineTo(cx - 18, cy + 15);
+            ctx.lineTo(cx + 18, cy + 15);
+            ctx.closePath();
+            ctx.fill();
+        } else if (type === 'blue_flake') {
+            // Голубая снежинка
+            ctx.strokeStyle = '#4cc9f0';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            for (let i = 0; i < 6; i++) {
+                let a = (i * Math.PI) / 3;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19);
+                ctx.stroke();
+            }
+        } else if (type === 'purple_gift') {
+            // Фиолетовый подарок
+            ctx.fillStyle = '#9b5de5';
+            ctx.beginPath();
+            ctx.roundRect(cx - 16, cy - 15, 32, 30, 4);
+            ctx.fill();
+
+            ctx.fillStyle = '#f15bb5';
+            ctx.fillRect(cx - 3, cy - 15, 6, 30);
+            ctx.fillRect(cx - 16, cy - 3, 32, 6);
+        }
+        ctx.restore();
+    }
+
+    // --- ЦИКЛ ОТРИСОВКИ ---
+
+    function update() {
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег на фоне
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Верхняя панель
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 25, 45);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = movesLeft <= 5 ? '#ff2a5f' : '#ffbe0b';
+        ctx.fillText(`Ходы: ${movesLeft}`, canvas.width - 25, 45);
+
+        // Подложка игрового поля
+        ctx.fillStyle = 'rgba(15, 10, 30, 0.65)';
+        ctx.beginPath();
+        ctx.roundRect(offsetX - 8, offsetY - 8, cols * cellSize + 16, rows * cellSize + 16, 12);
+        ctx.fill();
+
+        // Отрисовка сетки и самоцветов
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                let x = offsetX + c * cellSize;
+                let y = offsetY + r * cellSize;
+
+                // Рамка выделенной клетки
+                if (selected && selected.r === r && selected.c === c) {
+                    ctx.fillStyle = 'rgba(247, 37, 133, 0.35)';
+                    ctx.strokeStyle = '#f72585';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.roundRect(x + 2, y + 2, cellSize - 4, cellSize - 4, 8);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                let gem = getCell(r, c);
+                if (gem) {
+                    drawGem(gem, x + cellSize / 2, y + cellSize / 2);
+                }
+            }
+        }
+
+        // Экран конца игры
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#f72585';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ХОДЫ ЗАКОНЧИЛИСЬ!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '22px Arial';
+            ctx.fillText(`Итоговый счёт: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    initGrid();
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

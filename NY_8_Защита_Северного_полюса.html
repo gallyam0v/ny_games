@@ -1,0 +1,490 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 8: Защита Северного полюса</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #060d18;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0a1428, #14284b);
+            border: 3px solid #00f5d4;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(0, 245, 212, 0.25);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="560" height="620"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let score = 0;
+    let lives = 3;
+    let gameOver = false;
+    let gameWon = false;
+
+    // Снежная пушка игрока
+    const player = {
+        x: canvas.width / 2 - 25,
+        y: canvas.height - 55,
+        width: 50,
+        height: 30,
+        speed: 6,
+        cooldown: 0
+    };
+
+    let playerBullets = new Array();
+    let enemyBullets = new Array();
+    let enemies = new Array();
+    let shields = new Array();
+    let snow = new Array();
+
+    let enemyDir = 1;
+    let enemySpeed = 1.1;
+    let enemyShootTimer = 0;
+
+    // Фоновый снег
+    for (let i = 0; i < 45; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.8 + 0.3
+        });
+    }
+
+    function initLevel() {
+        enemies = new Array();
+        shields = new Array();
+        playerBullets = new Array();
+        enemyBullets = new Array();
+        enemyDir = 1;
+        enemySpeed = 1.1;
+
+        // Создаем строй злых снеговиков (4 ряда по 8 штук)
+        const rows = 4;
+        const cols = 8;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                enemies.push({
+                    x: 55 + c * 58,
+                    y: 65 + r * 48,
+                    width: 36,
+                    height: 34,
+                    type: r === 0 ? 'boss' : 'normal',
+                    alive: true
+                });
+            }
+        }
+
+        // Создаем 3 ледяных щита-укрытия
+        for (let i = 0; i < 3; i++) {
+            shields.push({
+                x: 85 + i * 165,
+                y: canvas.height - 125,
+                width: 65,
+                height: 24,
+                hp: 5
+            });
+        }
+    }
+
+    function restartGame() {
+        score = 0;
+        lives = 3;
+        gameOver = false;
+        gameWon = false;
+        player.x = canvas.width / 2 - player.width / 2;
+        initLevel();
+    }
+
+    // Управление
+    const keys = { ArrowLeft: false, ArrowRight: false, Space: false };
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.ArrowLeft = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.ArrowRight = true;
+        if (e.code === 'Space') {
+            e.preventDefault();
+            if (gameOver || gameWon) restartGame();
+            else keys.Space = true;
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.ArrowLeft = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.ArrowRight = false;
+        if (e.code === 'Space') keys.Space = false;
+    });
+
+    // Управление мышью и тачем
+    canvas.addEventListener('mousemove', (e) => {
+        if (gameOver || gameWon) return;
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+        player.x = Math.max(10, Math.min(canvas.width - player.width - 10, mx - player.width / 2));
+    });
+
+    canvas.addEventListener('mousedown', () => {
+        if (gameOver || gameWon) restartGame();
+        else shootPlayer();
+    });
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (gameOver || gameWon) return;
+        const rect = canvas.getBoundingClientRect();
+        const tx = (e.touches.item(0).clientX - rect.left) * (canvas.width / rect.width);
+        player.x = Math.max(10, Math.min(canvas.width - player.width - 10, tx - player.width / 2));
+        shootPlayer();
+    }, { passive: false });
+
+    function shootPlayer() {
+        if (player.cooldown <= 0) {
+            playerBullets.push({
+                x: player.x + player.width / 2,
+                y: player.y - 6,
+                r: 5,
+                speed: 8
+            });
+            player.cooldown = 22;
+        }
+    }
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawCannon(x, y, w, h) {
+        ctx.save();
+        // Ствол снежной пушки
+        ctx.fillStyle = '#00f5d4';
+        ctx.beginPath();
+        ctx.roundRect(x + w / 2 - 6, y - 10, 12, 16, 4);
+        ctx.fill();
+
+        // Корпус пушки (красно-белый)
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.roundRect(x, y + 4, w, h - 4, 8);
+        ctx.fill();
+
+        // Снежная полоса на корпусе
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 4, y + 12, w - 8, 5);
+        ctx.restore();
+    }
+
+    function drawEnemy(e) {
+        ctx.save();
+        const cx = e.x + e.width / 2;
+        const cy = e.y + e.height / 2;
+
+        // Тело злого снеговика или ледяного гоблина
+        ctx.fillStyle = e.type === 'boss' ? '#9b5de5' : '#caf0f8';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy - 9, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Злые красные глаза
+        ctx.fillStyle = '#ff0054';
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 10, 2.2, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - 10, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Рожки или шапка для босса
+        if (e.type === 'boss') {
+            ctx.fillStyle = '#ffbe0b';
+            ctx.beginPath();
+            ctx.moveTo(cx - 8, cy - 17);
+            ctx.lineTo(cx, cy - 26);
+            ctx.lineTo(cx + 8, cy - 17);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawShields() {
+        for (let i = 0; i < shields.length; i++) {
+            let s = shields.at(i);
+            if (s.hp > 0) {
+                ctx.save();
+                ctx.globalAlpha = 0.35 + (s.hp / 5) * 0.65;
+                ctx.fillStyle = '#48cae4';
+                ctx.beginPath();
+                ctx.roundRect(s.x, s.y, s.width, s.height, 6);
+                ctx.fill();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+    }
+
+    function drawHeart(x, y, size) {
+        ctx.save();
+        ctx.fillStyle = '#ff2a5f';
+        ctx.beginPath();
+        const topCurveHeight = size * 0.3;
+        ctx.moveTo(x, y + topCurveHeight);
+        ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + topCurveHeight);
+        ctx.bezierCurveTo(x - size / 2, y + (size + topCurveHeight) / 2, x, y + (size + topCurveHeight) / 1.5, x, y + size);
+        ctx.bezierCurveTo(x, y + (size + topCurveHeight) / 1.5, x + size / 2, y + (size + topCurveHeight) / 2, x + size / 2, y + topCurveHeight);
+        ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + topCurveHeight);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function update() {
+        // Фоновый снег
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        if (gameOver || gameWon) return;
+
+        // Движение и стрельба игрока
+        if (keys.ArrowLeft) player.x -= player.speed;
+        if (keys.ArrowRight) player.x += player.speed;
+        player.x = Math.max(10, Math.min(canvas.width - player.width - 10, player.x));
+
+        if (player.cooldown > 0) player.cooldown--;
+        if (keys.Space) shootPlayer();
+
+        // Снаряды игрока
+        for (let i = playerBullets.length - 1; i >= 0; i--) {
+            let b = playerBullets.at(i);
+            b.y -= b.speed;
+            if (b.y < 0) {
+                playerBullets.splice(i, 1);
+                continue;
+            }
+
+            // Попадание во врага
+            let hit = false;
+            for (let j = 0; j < enemies.length; j++) {
+                let e = enemies.at(j);
+                if (
+                    e.alive &&
+                    b.x + b.r > e.x && b.x - b.r < e.x + e.width &&
+                    b.y + b.r > e.y && b.y - b.r < e.y + e.height
+                ) {
+                    e.alive = false;
+                    score += e.type === 'boss' ? 30 : 10;
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) {
+                playerBullets.splice(i, 1);
+            }
+        }
+
+        // Движение строя врагов
+        let hitEdge = false;
+        let aliveCount = 0;
+        for (let i = 0; i < enemies.length; i++) {
+            let e = enemies.at(i);
+            if (!e.alive) continue;
+            aliveCount++;
+            e.x += enemySpeed * enemyDir;
+            if (e.x + e.width > canvas.width - 15 || e.x < 15) {
+                hitEdge = true;
+            }
+            if (e.y + e.height >= player.y) {
+                gameOver = true;
+            }
+        }
+
+        if (aliveCount === 0) {
+            gameWon = true;
+            return;
+        }
+
+        if (hitEdge) {
+            enemyDir *= -1;
+            enemySpeed += 0.12;
+            for (let i = 0; i < enemies.length; i++) {
+                let e = enemies.at(i);
+                if (e.alive) e.y += 18;
+            }
+        }
+
+        // Стрельба врагов (сосульки)
+        enemyShootTimer++;
+        if (enemyShootTimer > 55) {
+            enemyShootTimer = 0;
+            let shooters = new Array();
+            for (let i = 0; i < enemies.length; i++) {
+                if (enemies.at(i).alive) shooters.push(enemies.at(i));
+            }
+            if (shooters.length > 0) {
+                let shooter = shooters.at(Math.floor(Math.random() * shooters.length));
+                enemyBullets.push({
+                    x: shooter.x + shooter.width / 2,
+                    y: shooter.y + shooter.height,
+                    speed: 4.5
+                });
+            }
+        }
+
+        // Движение вражеских сосулек
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+            let eb = enemyBullets.at(i);
+            eb.y += eb.speed;
+
+            if (eb.y > canvas.height) {
+                enemyBullets.splice(i, 1);
+                continue;
+            }
+
+            // Попадание в ледяной щит
+            let blocked = false;
+            for (let j = 0; j < shields.length; j++) {
+                let s = shields.at(j);
+                if (
+                    s.hp > 0 &&
+                    eb.x > s.x && eb.x < s.x + s.width &&
+                    eb.y > s.y && eb.y < s.y + s.height
+                ) {
+                    s.hp--;
+                    blocked = true;
+                    break;
+                }
+            }
+            if (blocked) {
+                enemyBullets.splice(i, 1);
+                continue;
+            }
+
+            // Попадание в игрока
+            if (
+                eb.x > player.x && eb.x < player.x + player.width &&
+                eb.y > player.y && eb.y < player.y + player.height
+            ) {
+                lives--;
+                enemyBullets.splice(i, 1);
+                if (lives <= 0) gameOver = true;
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Сугроб внизу
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
+
+        drawShields();
+        drawCannon(player.x, player.y, player.width, player.height);
+
+        // Враги
+        for (let i = 0; i < enemies.length; i++) {
+            let e = enemies.at(i);
+            if (e.alive) drawEnemy(e);
+        }
+
+        // Снежки игрока
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < playerBullets.length; i++) {
+            let b = playerBullets.at(i);
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Сосульки врагов
+        ctx.fillStyle = '#48cae4';
+        for (let i = 0; i < enemyBullets.length; i++) {
+            let eb = enemyBullets.at(i);
+            ctx.beginPath();
+            ctx.moveTo(eb.x - 4, eb.y - 10);
+            ctx.lineTo(eb.x + 4, eb.y - 10);
+            ctx.lineTo(eb.x, eb.y + 6);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Интерфейс
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 15, 32);
+
+        for (let i = 0; i < lives; i++) {
+            drawHeart(canvas.width - 25 - (i * 28), 16, 18);
+        }
+
+        // Экраны завершения
+        if (gameOver || gameWon) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = gameWon ? '#00f5d4' : '#ff2a5f';
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(gameWon ? 'ПОЛЮС СПАСЁН!' : 'ОБОРОНА ПРОРВАНА!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Набрано очков: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    initLevel();
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,400 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 10: Зимний аэрохоккей</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #07131e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0d2137, #143656, #0d2137);
+            border: 4px solid #38bdf8;
+            border-radius: 14px;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+            cursor: none;
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="440" height="640"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const winScore = 7;
+    const goalWidth = 140;
+    const goalX = (canvas.width - goalWidth) / 2;
+
+    let playerScore = 0;
+    let botScore = 0;
+    let gameOver = false;
+    let winnerText = '';
+
+    // Бита игрока (снизу)
+    const player = {
+        x: canvas.width / 2,
+        y: canvas.height - 90,
+        vx: 0,
+        vy: 0,
+        radius: 26,
+        color: '#ef4444'
+    };
+
+    // Бита бота (сверху)
+    const bot = {
+        x: canvas.width / 2,
+        y: 90,
+        vx: 0,
+        vy: 0,
+        radius: 26,
+        speed: 4.6,
+        color: '#0ea5e9'
+    };
+
+    // Светящаяся шайба
+    const puck = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        vx: 0,
+        vy: 0,
+        radius: 16,
+        maxSpeed: 13
+    };
+
+    let snow = new Array();
+    for (let i = 0; i < 40; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.7 + 0.3
+        });
+    }
+
+    function resetPuck(scorer) {
+        puck.x = canvas.width / 2;
+        puck.y = scorer === 'player' ? canvas.height / 2 - 60 : (scorer === 'bot' ? canvas.height / 2 + 60 : canvas.height / 2);
+        puck.vx = 0;
+        puck.vy = 0;
+
+        player.x = canvas.width / 2;
+        player.y = canvas.height - 90;
+        bot.x = canvas.width / 2;
+        bot.y = 90;
+    }
+
+    function restartGame() {
+        playerScore = 0;
+        botScore = 0;
+        gameOver = false;
+        winnerText = '';
+        resetPuck('none');
+    }
+
+    // Управление мышью и тачем (только на своей половине поля)
+    function movePlayer(clientX, clientY) {
+        if (gameOver) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        let targetX = (clientX - rect.left) * scaleX;
+        let targetY = (clientY - rect.top) * scaleY;
+
+        targetX = Math.max(player.radius + 6, Math.min(canvas.width - player.radius - 6, targetX));
+        targetY = Math.max(canvas.height / 2 + player.radius, Math.min(canvas.height - player.radius - 6, targetY));
+
+        player.vx = targetX - player.x;
+        player.vy = targetY - player.y;
+        player.x = targetX;
+        player.y = targetY;
+    }
+
+    canvas.addEventListener('mousemove', (e) => movePlayer(e.clientX, e.clientY));
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        movePlayer(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', () => {
+        if (gameOver) restartGame();
+    });
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && gameOver) restartGame();
+    });
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawRink() {
+        ctx.save();
+        // Центральная линия
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, canvas.height / 2);
+        ctx.lineTo(canvas.width, canvas.height / 2);
+        ctx.stroke();
+
+        // Центральный круг
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height / 2, 55, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Ворота сверху (бота)
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.25)';
+        ctx.fillRect(goalX, 0, goalWidth, 12);
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(goalX, -2, goalWidth, 14);
+
+        // Ворота снизу (игрока)
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+        ctx.fillRect(goalX, canvas.height - 12, goalWidth, 12);
+        ctx.strokeStyle = '#ef4444';
+        ctx.strokeRect(goalX, canvas.height - 12, goalWidth, 14);
+        ctx.restore();
+    }
+
+    function drawMallet(m) {
+        ctx.save();
+        // Тень биты
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.arc(m.x + 3, m.y + 4, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Внешний круг
+        ctx.fillStyle = m.color;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Белый ободок
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Ручка в центре
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawPuck() {
+        ctx.save();
+        ctx.fillStyle = '#fef08a';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.arc(puck.x, puck.y, puck.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // --- ФИЗИКА И ЛОГИКА ---
+
+    function checkMalletCollision(mallet) {
+        const dx = puck.x - mallet.x;
+        const dy = puck.y - mallet.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = puck.radius + mallet.radius;
+
+        if (dist < minDist && dist > 0) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+
+            // Выталкиваем шайбу, чтобы не застревала
+            const overlap = minDist - dist;
+            puck.x += nx * overlap;
+            puck.y += ny * overlap;
+
+            // Передаем импульс удара
+            const hitPower = Math.min(11, Math.hypot(mallet.vx, mallet.vy) * 0.7 + 6.5);
+            puck.vx = nx * hitPower + mallet.vx * 0.25;
+            puck.vy = ny * hitPower + mallet.vy * 0.25;
+
+            // Ограничение максимальной скорости
+            const currentSpeed = Math.hypot(puck.vx, puck.vy);
+            if (currentSpeed > puck.maxSpeed) {
+                puck.vx = (puck.vx / currentSpeed) * puck.maxSpeed;
+                puck.vy = (puck.vy / currentSpeed) * puck.maxSpeed;
+            }
+        }
+    }
+
+    function update() {
+        // Фоновый снег
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        if (gameOver) return;
+
+        // ИИ бота
+        let targetBotX = canvas.width / 2;
+        let targetBotY = 85;
+
+        if (puck.y < canvas.height / 2) {
+            targetBotX = puck.x;
+            targetBotY = Math.min(canvas.height / 2 - bot.radius - 10, puck.y - 10);
+        }
+
+        const prevBotX = bot.x;
+        const prevBotY = bot.y;
+
+        const diffX = targetBotX - bot.x;
+        const diffY = targetBotY - bot.y;
+        const distBot = Math.hypot(diffX, diffY);
+
+        if (distBot > 1) {
+            const moveStep = Math.min(bot.speed, distBot);
+            bot.x += (diffX / distBot) * moveStep;
+            bot.y += (diffY / distBot) * moveStep;
+        }
+
+        bot.x = Math.max(bot.radius + 6, Math.min(canvas.width - bot.radius - 6, bot.x));
+        bot.y = Math.max(bot.radius + 6, Math.min(canvas.height / 2 - bot.radius, bot.y));
+
+        bot.vx = bot.x - prevBotX;
+        bot.vy = bot.y - prevBotY;
+
+        // Движение шайбы и легкое трение льда
+        puck.x += puck.vx;
+        puck.y += puck.vy;
+        puck.vx *= 0.994;
+        puck.vy *= 0.994;
+
+        // Отскок от левого и правого бортов
+        if (puck.x - puck.radius < 0) {
+            puck.x = puck.radius;
+            puck.vx = Math.abs(puck.vx);
+        } else if (puck.x + puck.radius > canvas.width) {
+            puck.x = canvas.width - puck.radius;
+            puck.vx = -Math.abs(puck.vx);
+        }
+
+        // Проверка голов и верхнего/нижнего бортов
+        const inGoalX = puck.x > goalX && puck.x < goalX + goalWidth;
+
+        if (puck.y - puck.radius < 0) {
+            if (inGoalX) {
+                playerScore++;
+                if (playerScore >= winScore) {
+                    gameOver = true;
+                    winnerText = 'ВЫ ПОБЕДИЛИ!';
+                } else {
+                    resetPuck('player');
+                }
+            } else {
+                puck.y = puck.radius;
+                puck.vy = Math.abs(puck.vy);
+            }
+        } else if (puck.y + puck.radius > canvas.height) {
+            if (inGoalX) {
+                botScore++;
+                if (botScore >= winScore) {
+                    gameOver = true;
+                    winnerText = 'ПОБЕДИЛ БОТ!';
+                } else {
+                    resetPuck('bot');
+                }
+            } else {
+                puck.y = canvas.height - puck.radius;
+                puck.vy = -Math.abs(puck.vy);
+            }
+        }
+
+        // Столкновения с битами
+        checkMalletCollision(player);
+        checkMalletCollision(bot);
+
+        // Сброс инерции игрока после кадра
+        player.vx *= 0.5;
+        player.vy *= 0.5;
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        drawRink();
+
+        // Счёт на льду
+        ctx.font = 'bold 42px Arial';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
+        ctx.fillText(botScore, canvas.width - 25, canvas.height / 2 - 22);
+
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+        ctx.fillText(playerScore, canvas.width - 25, canvas.height / 2 + 52);
+
+        drawPuck();
+        drawMallet(bot);
+        drawMallet(player);
+
+        // Экран окончания матча
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = playerScore >= winScore ? '#38bdf8' : '#ef4444';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(winnerText, canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '22px Arial';
+            ctx.fillText(`Счёт: ${playerScore} : ${botScore}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Кликните или нажмите Пробел для новой игры', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,372 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 4: Новогодний питон</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #09151e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background-color: #0f2537;
+            border: 3px solid #2ec4b6;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(46, 196, 182, 0.25);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="500" height="500"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const gridSize = 25;
+    const tileCount = canvas.width / gridSize;
+
+    let score = 0;
+    let highScore = 0;
+    let gameOver = false;
+
+    let snake = new Array();
+    let dx = 1;
+    let dy = 0;
+    let nextDx = 1;
+    let nextDy = 0;
+
+    let food = { x: 15, y: 10, color: '#ff595e' };
+    let snow = new Array();
+
+    const bulbColors = new Array('#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93');
+
+    // Создаем фоновый снег
+    for (let i = 0; i < 40; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.8 + 0.3
+        });
+    }
+
+    function initSnake() {
+        snake = new Array(
+            { x: 10, y: 10 },
+            { x: 9, y: 10 },
+            { x: 8, y: 10 }
+        );
+        dx = 1;
+        dy = 0;
+        nextDx = 1;
+        nextDy = 0;
+    }
+
+    function spawnFood() {
+        let valid = false;
+        while (!valid) {
+            food.x = Math.floor(Math.random() * tileCount);
+            food.y = Math.floor(Math.random() * tileCount);
+            valid = true;
+            for (let i = 0; i < snake.length; i++) {
+                let seg = snake.at(i);
+                if (seg.x === food.x && seg.y === food.y) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        food.color = bulbColors.at(Math.floor(Math.random() * bulbColors.length));
+    }
+
+    // Управление с клавиатуры
+    window.addEventListener('keydown', (e) => {
+        if (gameOver && e.code === 'Space') {
+            restartGame();
+            return;
+        }
+        if ((e.code === 'ArrowUp' || e.code === 'KeyW') && dy === 0) {
+            nextDx = 0; nextDy = -1;
+        } else if ((e.code === 'ArrowDown' || e.code === 'KeyS') && dy === 0) {
+            nextDx = 0; nextDy = 1;
+        } else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && dx === 0) {
+            nextDx = -1; nextDy = 0;
+        } else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && dx === 0) {
+            nextDx = 1; nextDy = 0;
+        }
+    });
+
+    // Управление свайпами для телефона
+    let touchStartX = 0;
+    let touchStartY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameOver) {
+            restartGame();
+            return;
+        }
+        touchStartX = e.touches.item(0).clientX;
+        touchStartY = e.touches.item(0).clientY;
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+        let touchEndX = e.changedTouches.item(0).clientX;
+        let touchEndY = e.changedTouches.item(0).clientY;
+        let diffX = touchEndX - touchStartX;
+        let diffY = touchEndY - touchStartY;
+
+        if (Math.abs(diffX) > Math.abs(diffY)) {
+            if (diffX > 20 && dx === 0) { nextDx = 1; nextDy = 0; }
+            else if (diffX < -20 && dx === 0) { nextDx = -1; nextDy = 0; }
+        } else {
+            if (diffY > 20 && dy === 0) { nextDx = 0; nextDy = 1; }
+            else if (diffY < -20 && dy === 0) { nextDx = 0; nextDy = -1; }
+        }
+    });
+
+    canvas.addEventListener('click', () => {
+        if (gameOver) restartGame();
+    });
+
+    function restartGame() {
+        if (score > highScore) highScore = score;
+        score = 0;
+        gameOver = false;
+        initSnake();
+        spawnFood();
+    }
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawBauble(gx, gy, color) {
+        const cx = gx * gridSize + gridSize / 2;
+        const cy = gy * gridSize + gridSize / 2;
+        const r = gridSize * 0.4;
+
+        ctx.save();
+        // Свечение вокруг шара
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 12;
+
+        // Сам шар
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 1, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Крепление сверху
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(cx - 3, cy - r - 2, 6, 4);
+
+        // Блик
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.3, cy - r * 0.2, r * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawSnake() {
+        if (snake.length === 0) return;
+
+        // Рисуем зеленый провод гирлянды
+        ctx.save();
+        ctx.strokeStyle = '#1b4332';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < snake.length; i++) {
+            let seg = snake.at(i);
+            let cx = seg.x * gridSize + gridSize / 2;
+            let cy = seg.y * gridSize + gridSize / 2;
+            if (i === 0) ctx.moveTo(cx, cy);
+            else ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Рисуем огоньки на теле и голову-звезду
+        for (let i = snake.length - 1; i >= 0; i--) {
+            let seg = snake.at(i);
+            let cx = seg.x * gridSize + gridSize / 2;
+            let cy = seg.y * gridSize + gridSize / 2;
+
+            if (i === 0) {
+                // Голова змейки (золотая звезда/огонек)
+                ctx.save();
+                ctx.fillStyle = '#ffd166';
+                ctx.shadowColor = '#ffd166';
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.arc(cx, cy, gridSize * 0.42, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Глазки
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#09151e';
+                ctx.beginPath();
+                ctx.arc(cx + dx * 4 - dy * 3, cy + dy * 4 - dx * 3, 2, 0, Math.PI * 2);
+                ctx.arc(cx + dx * 4 + dy * 3, cy + dy * 4 + dx * 3, 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            } else {
+                // Цветные лампочки гирлянды
+                let color = bulbColors.at(i % bulbColors.length);
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(cx, cy, gridSize * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+    }
+
+    // --- ЛОГИКА ---
+
+    function update() {
+        // Фоновый снег движется всегда
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        if (gameOver) return;
+
+        dx = nextDx;
+        dy = nextDy;
+
+        const head = snake.at(0);
+        const newHead = { x: head.x + dx, y: head.y + dy };
+
+        // Проверка столкновения со стенами
+        if (newHead.x < 0 || newHead.x >= tileCount || newHead.y < 0 || newHead.y >= tileCount) {
+            gameOver = true;
+            return;
+        }
+
+        // Проверка столкновения с собой
+        for (let i = 0; i < snake.length; i++) {
+            let seg = snake.at(i);
+            if (newHead.x === seg.x && newHead.y === seg.y) {
+                gameOver = true;
+                return;
+            }
+        }
+
+        snake.unshift(newHead);
+
+        // Проверка поедания шара
+        if (newHead.x === food.x && newHead.y === food.y) {
+            score += 10;
+            spawnFood();
+        } else {
+            snake.pop();
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Сетка на фоне
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < tileCount; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * gridSize, 0);
+            ctx.lineTo(i * gridSize, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(0, i * gridSize);
+            ctx.lineTo(canvas.width, i * gridSize);
+            ctx.stroke();
+        }
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Еда (шар) и змейка-гирлянда
+        drawBauble(food.x, food.y, food.color);
+        drawSnake();
+
+        // Счет
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 15, 28);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#2ec4b6';
+        ctx.fillText(`Рекорд: ${highScore}`, canvas.width - 15, 28);
+
+        // Экран проигрыша
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#ff595e';
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ГИРЛЯНДА ЗАПУТАЛАСЬ!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Собрано очков: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    // Запуск и игровой цикл (фиксированная скорость змейки + плавный снег)
+    initSnake();
+    spawnFood();
+
+    let lastStep = 0;
+    function loop(timestamp) {
+        if (!lastStep) lastStep = timestamp;
+        const speed = Math.max(70, 140 - Math.floor(score / 20) * 5);
+
+        if (timestamp - lastStep > speed) {
+            update();
+            lastStep = timestamp;
+        }
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>

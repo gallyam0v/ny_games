@@ -1,0 +1,295 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 15: Огни волшебной гирлянды</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #090d16;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: radial-gradient(circle at center, #1e293b, #0f172a);
+            border: 3px solid #fbbf24;
+            border-radius: 14px;
+            box-shadow: 0 0 30px rgba(251, 191, 36, 0.25);
+            cursor: pointer;
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="460" height="540"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Аудио-синтезатор для праздничных нот (без внешних файлов)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playTone(freq, duration) {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // 4 цветных ёлочных шара-кнопки
+    const bulbs = new Array(
+        { id: 0, x: 155, y: 215, r: 58, baseColor: '#991b1b', litColor: '#ff4d4d', freq: 329.63, lit: false }, // Красный (Ми)
+        { id: 1, x: 305, y: 215, r: 58, baseColor: '#166534', litColor: '#4ade80', freq: 392.00, lit: false }, // Зелёный (Соль)
+        { id: 2, x: 155, y: 365, r: 58, baseColor: '#1e40af', litColor: '#60a5fa', freq: 440.00, lit: false }, // Синий (Ля)
+        { id: 3, x: 305, y: 365, r: 58, baseColor: '#b45309', litColor: '#facc15', freq: 523.25, lit: false }  // Золотой (До)
+    );
+
+    let sequence = new Array();
+    let playerIndex = 0;
+    let score = 0;
+    let highScore = 0;
+    let state = 'idle'; // idle, showing, input, gameover
+    let statusText = 'Нажмите в любом месте для старта';
+
+    let snow = new Array();
+    for (let i = 0; i < 45; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.7 + 0.3
+        });
+    }
+
+    function flashBulb(id, duration) {
+        const b = bulbs.at(id);
+        b.lit = true;
+        playTone(b.freq, duration / 1000);
+        setTimeout(() => {
+            b.lit = false;
+        }, duration * 0.8);
+    }
+
+    function startNewGame() {
+        sequence = new Array();
+        score = 0;
+        nextRound();
+    }
+
+    function nextRound() {
+        state = 'showing';
+        statusText = 'Запоминайте огоньки...';
+        playerIndex = 0;
+
+        const nextId = Math.floor(Math.random() * 4);
+        sequence.push(nextId);
+
+        const stepDelay = Math.max(380, 650 - sequence.length * 20);
+
+        for (let i = 0; i < sequence.length; i++) {
+            setTimeout(() => {
+                if (state !== 'showing') return;
+                flashBulb(sequence.at(i), stepDelay * 0.75);
+            }, 500 + i * stepDelay);
+        }
+
+        setTimeout(() => {
+            if (state === 'showing') {
+                state = 'input';
+                statusText = 'Ваш ход! Повторите';
+            }
+        }, 500 + sequence.length * stepDelay + 100);
+    }
+
+    function handleInput(clientX, clientY) {
+        if (state === 'idle' || state === 'gameover') {
+            startNewGame();
+            return;
+        }
+        if (state !== 'input') return;
+
+        const rect = canvas.getBoundingClientRect();
+        const mx = (clientX - rect.left) * (canvas.width / rect.width);
+        const my = (clientY - rect.top) * (canvas.height / rect.height);
+
+        for (let i = 0; i < bulbs.length; i++) {
+            let b = bulbs.at(i);
+            if (Math.hypot(mx - b.x, my - b.y) <= b.r) {
+                flashBulb(b.id, 320);
+
+                if (b.id === sequence.at(playerIndex)) {
+                    playerIndex++;
+                    if (playerIndex >= sequence.length) {
+                        score++;
+                        if (score > highScore) highScore = score;
+                        state = 'waiting';
+                        statusText = 'Отлично! Следующий уровень...';
+                        setTimeout(nextRound, 800);
+                    }
+                } else {
+                    playTone(130.81, 0.6); // Низкий звук ошибки
+                    state = 'gameover';
+                    statusText = 'Ошибка! Кликните для рестарта';
+                }
+                break;
+            }
+        }
+    }
+
+    canvas.addEventListener('mousedown', (e) => handleInput(e.clientX, e.clientY));
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        handleInput(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }, { passive: false });
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawGarlandWires() {
+        ctx.save();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        // Соединяем шары зелёным проводом гирлянды
+        ctx.moveTo(0, 120);
+        ctx.quadraticCurveTo(155, 160, 155, 155);
+        ctx.quadraticCurveTo(230, 185, 305, 155);
+        ctx.quadraticCurveTo(380, 130, canvas.width, 160);
+
+        ctx.moveTo(0, 290);
+        ctx.quadraticCurveTo(155, 310, 155, 305);
+        ctx.quadraticCurveTo(230, 335, 305, 305);
+        ctx.quadraticCurveTo(380, 280, canvas.width, 310);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawBulb(b) {
+        ctx.save();
+
+        // Крепление шара к проводу
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(b.x - 10, b.y - b.r - 8, 20, 10);
+
+        // Эффект яркого свечения при включении
+        if (b.lit) {
+            ctx.shadowColor = b.litColor;
+            ctx.shadowBlur = 35;
+        }
+
+        // Корпус шара
+        ctx.fillStyle = b.lit ? b.litColor : b.baseColor;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Ободок шара
+        ctx.strokeStyle = b.lit ? '#ffffff' : 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = b.lit ? 4 : 2;
+        ctx.stroke();
+
+        // Стеклянный блик
+        ctx.fillStyle = b.lit ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.2)';
+        ctx.beginPath();
+        ctx.arc(b.x - 18, b.y - 18, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА И ЦИКЛ ОТРИСОВКИ ---
+
+    function update() {
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег на фоне
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Верхняя панель счёта
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Уровень: ${score}`, 25, 42);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText(`Рекорд: ${highScore}`, canvas.width - 25, 42);
+
+        // Провода и 4 ёлочных шара
+        drawGarlandWires();
+        for (let i = 0; i < bulbs.length; i++) {
+            drawBulb(bulbs.at(i));
+        }
+
+        // Статусная строка внизу
+        ctx.fillStyle = state === 'gameover' ? '#ef4444' : (state === 'input' ? '#4ade80' : '#fbbf24');
+        ctx.font = 'bold 19px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(statusText, canvas.width / 2, 485);
+
+        // Экран проигрыша поверх поля
+        if (state === 'gameover') {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+            ctx.fillRect(0, 90, canvas.width, 355);
+
+            ctx.fillStyle = '#ff4d4d';
+            ctx.font = 'bold 32px Arial';
+            ctx.fillText('НЕ ТА НОТА!', canvas.width / 2, 245);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Пройдено раундов: ${score}`, canvas.width / 2, 285);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

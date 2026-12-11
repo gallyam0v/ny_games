@@ -1,0 +1,307 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 9: Башня из подарков</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #090d16;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0f172a, #1e293b);
+            border: 3px solid #f59e0b;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="420" height="620"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let score = 0;
+    let highScore = 0;
+    let gameOver = false;
+    let cameraY = 0;
+    let targetCameraY = 0;
+
+    const boxHeight = 42;
+    const baseBoxWidth = 140;
+
+    let stack = new Array();
+    let currentBox = null;
+    let snow = new Array();
+
+    const giftStyles = new Array(
+        { box: '#e63946', ribbon: '#ffd166' },
+        { box: '#2a9d8f', ribbon: '#ffffff' },
+        { box: '#3a86ff', ribbon: '#ffbe0b' },
+        { box: '#8338ec', ribbon: '#06d6a0' },
+        { box: '#fb5607', ribbon: '#ffffff' }
+    );
+
+    // Фоновый снег
+    for (let i = 0; i < 45; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.5 + 1,
+            speed: Math.random() * 1 + 0.4
+        });
+    }
+
+    function initGame() {
+        score = 0;
+        gameOver = false;
+        cameraY = 0;
+        targetCameraY = 0;
+        stack = new Array();
+
+        // Фундамент башни внизу экрана
+        stack.push({
+            x: canvas.width / 2 - baseBoxWidth / 2,
+            y: canvas.height - 65,
+            width: baseBoxWidth,
+            height: boxHeight,
+            style: giftStyles.at(0)
+        });
+
+        spawnNextBox();
+    }
+
+    function spawnNextBox() {
+        const topBox = stack.at(stack.length - 1);
+        const nextWidth = Math.max(45, topBox.width);
+        const speed = 2.6 + Math.min(4.5, score * 0.18);
+
+        currentBox = {
+            x: 20,
+            y: topBox.y - 130,
+            width: nextWidth,
+            height: boxHeight,
+            vx: speed * (Math.random() > 0.5 ? 1 : -1),
+            dropping: false,
+            vy: 0,
+            style: giftStyles.at((score + 1) % giftStyles.length)
+        };
+    }
+
+    function dropBox() {
+        if (gameOver) {
+            initGame();
+            return;
+        }
+        if (currentBox && !currentBox.dropping) {
+            currentBox.dropping = true;
+            currentBox.vy = 10;
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowDown') {
+            e.preventDefault();
+            dropBox();
+        }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        dropBox();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        dropBox();
+    }, { passive: false });
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawGiftBox(b, drawRope) {
+        ctx.save();
+
+        // Трос сверху, пока подарок качается
+        if (drawRope) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(b.x + b.width / 2, b.y - 200);
+            ctx.lineTo(b.x + b.width / 2, b.y);
+            ctx.stroke();
+        }
+
+        // Коробка подарка
+        ctx.fillStyle = b.style.box;
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.width, b.height, 4);
+        ctx.fill();
+
+        // Вертикальная лента
+        ctx.fillStyle = b.style.ribbon;
+        const ribbonW = 10;
+        ctx.fillRect(b.x + b.width / 2 - ribbonW / 2, b.y, ribbonW, b.height);
+
+        // Горизонтальная лента
+        ctx.fillRect(b.x, b.y + b.height / 2 - 4, b.width, 8);
+
+        // Бантик сверху
+        ctx.beginPath();
+        ctx.arc(b.x + b.width / 2 - 5, b.y - 3, 4.5, 0, Math.PI * 2);
+        ctx.arc(b.x + b.width / 2 + 5, b.y - 3, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function update() {
+        // Фоновый снег
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        // Плавный подъем камеры по мере роста башни
+        cameraY += (targetCameraY - cameraY) * 0.1;
+
+        if (gameOver || !currentBox) return;
+
+        if (!currentBox.dropping) {
+            // Движение влево-вправо
+            currentBox.x += currentBox.vx;
+            if (currentBox.x <= 15) {
+                currentBox.x = 15;
+                currentBox.vx = Math.abs(currentBox.vx);
+            } else if (currentBox.x + currentBox.width >= canvas.width - 15) {
+                currentBox.x = canvas.width - 15 - currentBox.width;
+                currentBox.vx = -Math.abs(currentBox.vx);
+            }
+        } else {
+            // Падение подарка вниз
+            currentBox.y += currentBox.vy;
+            const topBox = stack.at(stack.length - 1);
+
+            // Проверка приземления на верхний подарок башни
+            if (currentBox.y + currentBox.height >= topBox.y) {
+                const overlapLeft = Math.max(currentBox.x, topBox.x);
+                const overlapRight = Math.min(currentBox.x + currentBox.width, topBox.x + topBox.width);
+                const overlapWidth = overlapRight - overlapLeft;
+
+                if (overlapWidth > 12) {
+                    // Успешная установка (обрезаем свисающий край, если поставлено не идеально)
+                    currentBox.y = topBox.y - currentBox.height;
+                    currentBox.x = overlapLeft;
+                    currentBox.width = overlapWidth;
+                    currentBox.dropping = false;
+
+                    stack.push(currentBox);
+                    score++;
+
+                    if (stack.length > 5) {
+                        targetCameraY += boxHeight;
+                    }
+
+                    spawnNextBox();
+                } else {
+                    // Промах мимо башни
+                    gameOver = true;
+                }
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(0, cameraY);
+
+        // Сугроб у основания
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, canvas.height - 23, canvas.width, 200);
+
+        // Вся построенная башня
+        for (let i = 0; i < stack.length; i++) {
+            drawGiftBox(stack.at(i), false);
+        }
+
+        // Текущий падающий или качающийся подарок
+        if (currentBox && !gameOver) {
+            drawGiftBox(currentBox, !currentBox.dropping);
+        }
+
+        ctx.restore();
+
+        // Интерфейс
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Этажей: ${score}`, 18, 35);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText(`Рекорд: ${Math.max(score, highScore)}`, canvas.width - 18, 35);
+
+        // Экран проигрыша
+        if (gameOver) {
+            if (score > highScore) highScore = score;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ПОДАРОК УПАЛ!', canvas.width / 2, canvas.height / 2 - 40);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Высота башни: ${score} этажей`, canvas.width / 2, canvas.height / 2 + 5);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 50);
+        }
+    }
+
+    initGame();
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

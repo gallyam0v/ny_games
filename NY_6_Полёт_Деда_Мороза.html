@@ -1,0 +1,373 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 6: Полёт Деда Мороза</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #07111a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0a192f, #172a45, #233554);
+            border: 3px solid #f7b801;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(247, 184, 1, 0.25);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="440" height="600"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let score = 0;
+    let highScore = 0;
+    let gameStarted = false;
+    let gameOver = false;
+    let frameCount = 0;
+
+    // Сани Деда Мороза (Игрок)
+    const santa = {
+        x: 90,
+        y: canvas.height / 2,
+        width: 48,
+        height: 30,
+        vy: 0,
+        gravity: 0.42,
+        lift: -7.5
+    };
+
+    const pipeWidth = 65;
+    const pipeGap = 255;
+    const pipeSpeed = 2.8;
+
+    let pipes = new Array();
+    let snow = new Array();
+    let stars = new Array();
+
+    // Звёзды на небе
+    for (let i = 0; i < 35; i++) {
+        stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * (canvas.height - 100),
+            r: Math.random() * 1.5 + 0.5
+        });
+    }
+
+    // Снежинки
+    for (let i = 0; i < 50; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.5 + 1,
+            speed: Math.random() * 1.2 + 0.4
+        });
+    }
+
+    function flap() {
+        if (gameOver) {
+            restartGame();
+            return;
+        }
+        if (!gameStarted) {
+            gameStarted = true;
+        }
+        santa.vy = santa.lift;
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            flap();
+        }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        flap();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        flap();
+    }, { passive: false });
+
+    function spawnPipe() {
+        const minHeight = 70;
+        const maxHeight = canvas.height - pipeGap - minHeight - 30;
+        const topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+
+        pipes.push({
+            x: canvas.width + 10,
+            top: topHeight,
+            bottom: topHeight + pipeGap,
+            passed: false
+        });
+    }
+
+    function restartGame() {
+        if (score > highScore) highScore = score;
+        score = 0;
+        pipes = new Array();
+        santa.y = canvas.height / 2;
+        santa.vy = 0;
+        gameStarted = false;
+        gameOver = false;
+        frameCount = 0;
+    }
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawSantaSleigh(x, y, w, h, vy) {
+        ctx.save();
+        // Наклон саней в зависимости от вертикальной скорости
+        const angle = Math.max(-0.45, Math.min(0.45, vy * 0.05));
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.rotate(angle);
+
+        const hw = w / 2;
+        const hh = h / 2;
+
+        // Мешок с подарками сзади
+        ctx.fillStyle = '#2a9d8f';
+        ctx.beginPath();
+        ctx.arc(-hw + 12, -2, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Шапка и голова Деда Мороза
+        ctx.fillStyle = '#ffcdb2';
+        ctx.beginPath();
+        ctx.arc(2, -8, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Борода
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(5, -5, 5, 0, Math.PI);
+        ctx.fill();
+
+        // Красный колпак
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.moveTo(-4, -10);
+        ctx.lineTo(8, -10);
+        ctx.lineTo(-2, -20);
+        ctx.closePath();
+        ctx.fill();
+
+        // Помпон
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-2, -20, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Корпус саней (красный)
+        ctx.fillStyle = '#d90429';
+        ctx.beginPath();
+        ctx.moveTo(-hw + 4, -2);
+        ctx.lineTo(hw - 4, 2);
+        ctx.lineTo(hw - 8, hh - 4);
+        ctx.lineTo(-hw + 8, hh - 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Золотые полозья
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-hw + 2, hh);
+        ctx.lineTo(hw, hh);
+        ctx.quadraticCurveTo(hw + 7, hh, hw + 5, hh - 7);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawPipe(p) {
+        ctx.save();
+        // Верхняя колонна (ледяной сталактит)
+        const topGrad = ctx.createLinearGradient(p.x, 0, p.x + pipeWidth, 0);
+        topGrad.addColorStop(0, '#48cae4');
+        topGrad.addColorStop(0.5, '#90e0ef');
+        topGrad.addColorStop(1, '#0096c7');
+
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(p.x, 0, pipeWidth, p.top);
+
+        // Окантовка и сосульки сверху
+        ctx.fillStyle = '#caf0f8';
+        ctx.fillRect(p.x - 4, p.top - 16, pipeWidth + 8, 16);
+
+        // Нижняя колонна (заснеженная башня)
+        const botHeight = canvas.height - 30 - p.bottom;
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(p.x, p.bottom, pipeWidth, botHeight);
+
+        // Снежная шапка снизу
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(p.x - 4, p.bottom, pipeWidth + 8, 16);
+
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function update() {
+        // Снег идет всегда
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.x -= gameStarted && !gameOver ? pipeSpeed * 0.4 : 0.3;
+            s.y += s.speed;
+            if (s.y > canvas.height) s.y = 0;
+            if (s.x < 0) s.x = canvas.width;
+        }
+
+        if (!gameStarted || gameOver) return;
+
+        // Физика саней
+        santa.vy += santa.gravity;
+        santa.y += santa.vy;
+
+        // Потолок
+        if (santa.y < 0) {
+            santa.y = 0;
+            santa.vy = 0;
+        }
+
+        // Падение в сугроб внизу
+        if (santa.y + santa.height >= canvas.height - 30) {
+            santa.y = canvas.height - 30 - santa.height;
+            gameOver = true;
+            return;
+        }
+
+        // Генерация препятствий
+        frameCount++;
+        if (frameCount % 105 === 0) {
+            spawnPipe();
+        }
+
+        // Движение препятствий и столкновения
+        for (let i = pipes.length - 1; i >= 0; i--) {
+            let p = pipes.at(i);
+            p.x -= pipeSpeed;
+
+            // Начисление очков за пролет
+            if (!p.passed && p.x + pipeWidth < santa.x) {
+                p.passed = true;
+                score++;
+            }
+
+            // Проверка столкновения (с небольшим отступом для честности)
+            const pad = 4;
+            if (
+                santa.x + santa.width - pad > p.x &&
+                santa.x + pad < p.x + pipeWidth &&
+                (santa.y + pad < p.top || santa.y + santa.height - pad > p.bottom)
+            ) {
+                gameOver = true;
+            }
+
+            if (p.x + pipeWidth < -10) {
+                pipes.splice(i, 1);
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Звёзды
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        for (let i = 0; i < stars.length; i++) {
+            let st = stars.at(i);
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Колонны
+        for (let i = 0; i < pipes.length; i++) {
+            drawPipe(pipes.at(i));
+        }
+
+        // Нижний сугроб
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+
+        // Сани Деда Мороза
+        drawSantaSleigh(santa.x, santa.y, santa.width, santa.height, santa.vy);
+
+        // Счёт
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(score, canvas.width / 2, 50);
+
+        // Подсказка до старта
+        if (!gameStarted && !gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillRect(40, canvas.height / 2 + 40, canvas.width - 80, 50);
+            ctx.fillStyle = '#f7b801';
+            ctx.font = 'bold 16px Arial';
+            ctx.fillText('Кликните или нажмите Пробел для взлёта', canvas.width / 2, canvas.height / 2 + 70);
+        }
+
+        // Экран конца игры
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#f7b801';
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('САНИ ЗАСТРЯЛИ!', canvas.width / 2, canvas.height / 2 - 45);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Пройдено преград: ${score}`, canvas.width / 2, canvas.height / 2);
+            ctx.fillStyle = '#48cae4';
+            ctx.fillText(`Рекорд: ${Math.max(score, highScore)}`, canvas.width / 2, canvas.height / 2 + 32);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 75);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

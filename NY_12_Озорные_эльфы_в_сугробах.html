@@ -1,0 +1,439 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 12: Озорные эльфы в сугробах</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b192c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #102a43, #243b53);
+            border: 3px solid #06d6a0;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(6, 214, 160, 0.25);
+            cursor: pointer;
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="480" height="540"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const rows = 3;
+    const cols = 3;
+    const holeRadius = 48;
+
+    let score = 0;
+    let timeLeft = 40;
+    let gameOver = false;
+    let lastTime = 0;
+    let spawnTimer = 0;
+
+    let holes = new Array();
+    let effects = new Array();
+    let snow = new Array();
+
+    // Фоновый снег
+    for (let i = 0; i < 45; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.8 + 0.3
+        });
+    }
+
+    function initHoles() {
+        holes = new Array();
+        const startX = 110;
+        const startY = 140;
+        const gapX = 130;
+        const gapY = 135;
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                holes.push({
+                    x: startX + c * gapX,
+                    y: startY + r * gapY,
+                    state: 'empty', // empty, elf, gold, bomb
+                    timer: 0,
+                    popProgress: 0
+                });
+            }
+        }
+    }
+
+    function spawnCharacter() {
+        let emptyHoles = new Array();
+        for (let i = 0; i < holes.length; i++) {
+            if (holes.at(i).state === 'empty') {
+                emptyHoles.push(holes.at(i));
+            }
+        }
+
+        if (emptyHoles.length === 0) return;
+
+        const hole = emptyHoles.at(Math.floor(Math.random() * emptyHoles.length));
+        const rand = Math.random();
+
+        if (rand < 0.22) {
+            hole.state = 'bomb';
+            hole.timer = 1.3;
+        } else if (rand < 0.38) {
+            hole.state = 'gold';
+            hole.timer = 0.95;
+        } else {
+            hole.state = 'elf';
+            hole.timer = Math.max(0.75, 1.35 - score * 0.002);
+        }
+        hole.popProgress = 0;
+    }
+
+    function addFloatingText(x, y, text, color) {
+        effects.push({
+            x: x,
+            y: y,
+            text: text,
+            color: color,
+            life: 1.0
+        });
+    }
+
+    function handleClick(clientX, clientY) {
+        if (gameOver) {
+            score = 0;
+            timeLeft = 40;
+            gameOver = false;
+            effects = new Array();
+            initHoles();
+            lastTime = performance.now();
+            requestAnimationFrame(loop);
+            return;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const mx = (clientX - rect.left) * (canvas.width / rect.width);
+        const my = (clientY - rect.top) * (canvas.height / rect.height);
+
+        for (let i = 0; i < holes.length; i++) {
+            let h = holes.at(i);
+            if (h.state === 'empty') continue;
+
+            const dist = Math.hypot(mx - h.x, my - (h.y - 10));
+            if (dist <= holeRadius + 6) {
+                if (h.state === 'elf') {
+                    score += 10;
+                    addFloatingText(h.x, h.y - 30, '+10', '#06d6a0');
+                } else if (h.state === 'gold') {
+                    score += 25;
+                    addFloatingText(h.x, h.y - 30, '+25!', '#ffd166');
+                } else if (h.state === 'bomb') {
+                    score = Math.max(0, score - 20);
+                    addFloatingText(h.x, h.y - 30, '-20', '#ef4444');
+                }
+                h.state = 'empty';
+                h.popProgress = 0;
+                break;
+            }
+        }
+    }
+
+    canvas.addEventListener('mousedown', (e) => handleClick(e.clientX, e.clientY));
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        handleClick(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }, { passive: false });
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawHole(h) {
+        ctx.save();
+
+        // Задний край сугроба
+        ctx.fillStyle = '#e0fbfc';
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 12, holeRadius + 10, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Тёмная глубина лунки
+        ctx.fillStyle = '#091522';
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 10, holeRadius - 4, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Персонаж (если лунка не пуста)
+        if (h.state !== 'empty') {
+            const offsetY = (1 - h.popProgress) * 45;
+
+            ctx.save();
+            // Обрезаем нижнюю часть персонажа, чтобы он вылезал из лунки
+            ctx.beginPath();
+            ctx.rect(h.x - holeRadius, h.y - 75, holeRadius * 2, 85);
+            ctx.clip();
+
+            const cy = h.y - 12 + offsetY;
+
+            if (h.state === 'elf') {
+                // Голова эльфа
+                ctx.fillStyle = '#ffcdb2';
+                ctx.beginPath();
+                ctx.arc(h.x, cy, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Острые ушки
+                ctx.beginPath();
+                ctx.moveTo(h.x - 16, cy - 2);
+                ctx.lineTo(h.x - 26, cy - 8);
+                ctx.lineTo(h.x - 16, cy + 5);
+                ctx.moveTo(h.x + 16, cy - 2);
+                ctx.lineTo(h.x + 26, cy - 8);
+                ctx.lineTo(h.x + 16, cy + 5);
+                ctx.fill();
+
+                // Глаза и улыбка
+                ctx.fillStyle = '#1d3557';
+                ctx.beginPath();
+                ctx.arc(h.x - 6, cy - 2, 2.5, 0, Math.PI * 2);
+                ctx.arc(h.x + 6, cy - 2, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#e63946';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(h.x, cy + 4, 6, 0.1 * Math.PI, 0.9 * Math.PI);
+                ctx.stroke();
+
+                // Зелёный колпак эльфа
+                ctx.fillStyle = '#06d6a0';
+                ctx.beginPath();
+                ctx.moveTo(h.x - 19, cy - 10);
+                ctx.lineTo(h.x + 19, cy - 10);
+                ctx.lineTo(h.x, cy - 38);
+                ctx.closePath();
+                ctx.fill();
+
+                // Помпон
+                ctx.fillStyle = '#ffd166';
+                ctx.beginPath();
+                ctx.arc(h.x, cy - 38, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (h.state === 'gold') {
+                // Золотой бонусный снеговик
+                ctx.fillStyle = '#ffd166';
+                ctx.shadowColor = '#ffd166';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(h.x, cy + 6, 20, 0, Math.PI * 2);
+                ctx.arc(h.x, cy - 16, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Глаза и морковка
+                ctx.fillStyle = '#1d3557';
+                ctx.beginPath();
+                ctx.arc(h.x - 5, cy - 18, 2, 0, Math.PI * 2);
+                ctx.arc(h.x + 5, cy - 18, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ff5400';
+                ctx.beginPath();
+                ctx.moveTo(h.x, cy - 15);
+                ctx.lineTo(h.x + 11, cy - 13);
+                ctx.lineTo(h.x, cy - 11);
+                ctx.closePath();
+                ctx.fill();
+            } else if (h.state === 'bomb') {
+                // Бомба-хлопушка
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(h.x, cy, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Фитиль и искра
+                ctx.strokeStyle = '#ffd166';
+                ctx.beginPath();
+                ctx.moveTo(h.x, cy - 20);
+                ctx.lineTo(h.x + 8, cy - 30);
+                ctx.stroke();
+
+                ctx.fillStyle = '#ff5400';
+                ctx.beginPath();
+                ctx.arc(h.x + 8, cy - 30, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Опасный крест
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(h.x - 7, cy - 7);
+                ctx.lineTo(h.x + 7, cy + 7);
+                ctx.moveTo(h.x + 7, cy - 7);
+                ctx.lineTo(h.x - 7, cy + 7);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // Передний бортик сугроба
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 18, holeRadius + 12, 12, 0, 0, Math.PI);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function update(dt) {
+        // Снег на фоне
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        // Всплывающие очки
+        for (let i = effects.length - 1; i >= 0; i--) {
+            let ef = effects.at(i);
+            ef.y -= 1.2;
+            ef.life -= dt * 1.4;
+            if (ef.life <= 0) effects.splice(i, 1);
+        }
+
+        if (gameOver) return;
+
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+            timeLeft = 0;
+            gameOver = true;
+            return;
+        }
+
+        // Таймер появления персонажей
+        spawnTimer += dt;
+        const interval = Math.max(0.45, 0.85 - score * 0.001);
+        if (spawnTimer >= interval) {
+            spawnCharacter();
+            spawnTimer = 0;
+        }
+
+        // Анимация и таймер скрытия в лунках
+        for (let i = 0; i < holes.length; i++) {
+            let h = holes.at(i);
+            if (h.state !== 'empty') {
+                if (h.popProgress < 1) {
+                    h.popProgress = Math.min(1, h.popProgress + dt * 6);
+                }
+                h.timer -= dt;
+                if (h.timer <= 0) {
+                    h.state = 'empty';
+                    h.popProgress = 0;
+                }
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Все 9 лунок
+        for (let i = 0; i < holes.length; i++) {
+            drawHole(holes.at(i));
+        }
+
+        // Всплывающий текст очков
+        for (let i = 0; i < effects.length; i++) {
+            let ef = effects.at(i);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ef.life);
+            ctx.fillStyle = ef.color;
+            ctx.font = 'bold 22px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(ef.text, ef.x, ef.y);
+            ctx.restore();
+        }
+
+        // Верхняя панель
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 25, 40);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = timeLeft <= 10 ? '#ef4444' : '#06d6a0';
+        ctx.fillText(`Время: ${Math.ceil(timeLeft)} с`, canvas.width - 25, 40);
+
+        // Экран конца игры
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#06d6a0';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ВРЕМЯ ВЫШЛО!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '22px Arial';
+            ctx.fillText(`Набрано очков: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    initHoles();
+
+    function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+
+        update(dt);
+        draw();
+
+        if (!gameOver) {
+            requestAnimationFrame(loop);
+        }
+    }
+
+    requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>

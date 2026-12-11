@@ -1,0 +1,372 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 2: Снеговик-бегун</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b192c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);
+            border: 3px solid #00d2ff;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.2);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="700" height="350"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const groundY = canvas.height - 50;
+    let score = 0;
+    let highScore = 0;
+    let gameSpeed = 5;
+    let gameOver = false;
+    let frameCount = 0;
+
+    // Снеговик (Игрок)
+    const player = {
+        x: 70,
+        y: groundY - 55,
+        width: 34,
+        height: 55,
+        vy: 0,
+        gravity: 0.75,
+        jumpForce: -13.5,
+        grounded: true
+    };
+
+    let obstacles = [];
+    let snowflakes = [];
+    let bgTrees = [];
+
+    // Снег
+    for (let i = 0; i < 60; i++) {
+        snowflakes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.5 + 1,
+            speed: Math.random() * 1.5 + 0.5
+        });
+    }
+
+    // Фоновые ёлки (параллакс)
+    for (let i = 0; i < 8; i++) {
+        bgTrees.push({
+            x: i * 110 + Math.random() * 40,
+            height: 60 + Math.random() * 50
+        });
+    }
+
+    function jump() {
+        if (gameOver) {
+            restartGame();
+            return;
+        }
+        if (player.grounded) {
+            player.vy = player.jumpForce;
+            player.grounded = false;
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            jump();
+        }
+    });
+    canvas.addEventListener('mousedown', jump);
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        jump();
+    }, { passive: false });
+
+    function spawnObstacle() {
+        const types = ['stump', 'fire', 'crystal'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        let w = 28, h = 32;
+        if (type === 'crystal') { w = 24; h = 44; }
+        if (type === 'stump') { w = 36; h = 28; }
+
+        obstacles.push({
+            x: canvas.width + 20,
+            y: groundY - h,
+            width: w,
+            height: h,
+            type: type
+        });
+    }
+
+    function restartGame() {
+        if (Math.floor(score) > highScore) highScore = Math.floor(score);
+        score = 0;
+        gameSpeed = 5;
+        obstacles = [];
+        player.y = groundY - player.height;
+        player.vy = 0;
+        player.grounded = true;
+        gameOver = false;
+        loop();
+    }
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawBgTree(x, h) {
+        ctx.save();
+        ctx.fillStyle = '#1b3b48';
+        ctx.beginPath();
+        ctx.moveTo(x, groundY - h);
+        ctx.lineTo(x - h * 0.35, groundY);
+        ctx.lineTo(x + h * 0.35, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawSnowman(x, y, w, h) {
+        ctx.save();
+        const cx = x + w / 2;
+
+        // Нижний ком
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx, y + h - 14, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Средний ком
+        ctx.beginPath();
+        ctx.arc(cx, y + h - 32, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Голова
+        ctx.beginPath();
+        ctx.arc(cx, y + h - 46, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Шарф (красный)
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(cx - 8, y + h - 40, 16, 4);
+        ctx.fillRect(cx - 8, y + h - 40, 4, 11);
+
+        // Ведро на голове (синее)
+        ctx.fillStyle = '#4361ee';
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, y + h - 52);
+        ctx.lineTo(cx + 6, y + h - 52);
+        ctx.lineTo(cx + 5, y + h - 61);
+        ctx.lineTo(cx - 5, y + h - 61);
+        ctx.closePath();
+        ctx.fill();
+
+        // Глаз и нос-морковка
+        ctx.fillStyle = '#1d3557';
+        ctx.beginPath();
+        ctx.arc(cx + 3, y + h - 48, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff6500';
+        ctx.beginPath();
+        ctx.moveTo(cx + 6, y + h - 46);
+        ctx.lineTo(cx + 15, y + h - 45);
+        ctx.lineTo(cx + 6, y + h - 44);
+        ctx.closePath();
+        ctx.fill();
+
+        // Пуговицы
+        ctx.fillStyle = '#1d3557';
+        ctx.beginPath();
+        ctx.arc(cx + 3, y + h - 33, 1.5, 0, Math.PI * 2);
+        ctx.arc(cx + 3, y + h - 28, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawObstacle(obs) {
+        ctx.save();
+        if (obs.type === 'stump') {
+            // Пень
+            ctx.fillStyle = '#5c4033';
+            ctx.fillRect(obs.x, obs.y + 4, obs.width, obs.height - 4);
+            // Снежная шапка
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(obs.x - 2, obs.y, obs.width + 4, 8, 4);
+            ctx.fill();
+        } else if (obs.type === 'crystal') {
+            // Ледяной шип
+            ctx.fillStyle = '#48cae4';
+            ctx.strokeStyle = '#caf0f8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(obs.x + obs.width / 2, obs.y);
+            ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+            ctx.lineTo(obs.x, obs.y + obs.height);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        } else if (obs.type === 'fire') {
+            // Дрова
+            ctx.fillStyle = '#4a2c2a';
+            ctx.fillRect(obs.x + 2, obs.y + obs.height - 6, obs.width - 4, 6);
+            // Огонь (внешний)
+            ctx.fillStyle = '#ff5400';
+            ctx.beginPath();
+            ctx.moveTo(obs.x + 3, obs.y + obs.height - 6);
+            ctx.quadraticCurveTo(obs.x + obs.width / 2, obs.y - 8, obs.x + obs.width - 3, obs.y + obs.height - 6);
+            ctx.fill();
+            // Огонь (внутренний)
+            ctx.fillStyle = '#ffbd00';
+            ctx.beginPath();
+            ctx.moveTo(obs.x + 8, obs.y + obs.height - 6);
+            ctx.quadraticCurveTo(obs.x + obs.width / 2, obs.y + 6, obs.x + obs.width - 8, obs.y + obs.height - 6);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function update() {
+        if (gameOver) return;
+
+        // Физика прыжка
+        player.vy += player.gravity;
+        player.y += player.vy;
+
+        if (player.y >= groundY - player.height) {
+            player.y = groundY - player.height;
+            player.vy = 0;
+            player.grounded = true;
+        }
+
+        // Фон и снег
+        snowflakes.forEach(s => {
+            s.x -= gameSpeed * 0.3;
+            s.y += s.speed;
+            if (s.y > canvas.height) s.y = 0;
+            if (s.x < 0) s.x = canvas.width;
+        });
+
+        bgTrees.forEach(t => {
+            t.x -= gameSpeed * 0.4;
+            if (t.x < -50) t.x = canvas.width + 50;
+        });
+
+        // Спавн препятствий
+        frameCount++;
+        let spawnRate = Math.max(55, Math.floor(110 - gameSpeed * 4));
+        if (frameCount % spawnRate === 0 && Math.random() > 0.2) {
+            spawnObstacle();
+        }
+
+        // Увеличение скорости и очков
+        gameSpeed += 0.0015;
+        score += gameSpeed * 0.03;
+
+        // Движение препятствий и столкновения
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let obs = obstacles[i];
+            obs.x -= gameSpeed;
+
+            // Небольшой отступ (hitbox padding) для честных столкновений
+            const pad = 5;
+            if (
+                player.x + pad < obs.x + obs.width - pad &&
+                player.x + player.width - pad > obs.x + pad &&
+                player.y + pad < obs.y + obs.height - pad &&
+                player.y + player.height - pad > obs.y + pad
+            ) {
+                gameOver = true;
+            }
+
+            if (obs.x + obs.width < 0) {
+                obstacles.splice(i, 1);
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Фоновые ёлки
+        bgTrees.forEach(t => drawBgTree(t.x, t.height));
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        snowflakes.forEach(s => {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Земля (сугроб)
+        ctx.fillStyle = '#e0fbfc';
+        ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+        ctx.fillStyle = '#98c1d9';
+        ctx.fillRect(0, groundY, canvas.width, 4);
+
+        // Игрок и препятствия
+        drawSnowman(player.x, player.y, player.width, player.height);
+        obstacles.forEach(obs => drawObstacle(obs));
+
+        // Интерфейс
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Дистанция: ${Math.floor(score)} м`, 15, 30);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#00d2ff';
+        ctx.fillText(`Рекорд: ${highScore} м`, canvas.width - 15, 30);
+
+        // Экран проигрыша
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#00d2ff';
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('СНЕГОВИК ВРЕЗАЛСЯ!', canvas.width / 2, canvas.height / 2 - 30);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Пройдено: ${Math.floor(score)} м`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел, Вверх или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 50);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        if (!gameOver) {
+            requestAnimationFrame(loop);
+        }
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

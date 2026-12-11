@@ -1,0 +1,452 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 3: Снежный тир</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a0b2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #16213e, #0f3460);
+            border: 3px solid #e94560;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(233, 69, 96, 0.3);
+            cursor: crosshair;
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="700" height="500"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let score = 0;
+    let timeLeft = 45;
+    let gameOver = false;
+    let lastTime = 0;
+    let spawnTimer = 0;
+
+    let mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+    let targets = [];
+    let snowballs = [];
+    let particles = [];
+    let snowflakes = [];
+
+    // Снег на фоне
+    for (let i = 0; i < 50; i++) {
+        snowflakes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.5 + 1,
+            speed: Math.random() * 1 + 0.5
+        });
+    }
+
+    // Отслеживание прицела
+    function updateMouse(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = (clientX - rect.left) * (canvas.width / rect.width);
+        mouse.y = (clientY - rect.top) * (canvas.height / rect.height);
+    }
+
+    canvas.addEventListener('mousemove', (e) => updateMouse(e.clientX, e.clientY));
+    canvas.addEventListener('mousedown', (e) => {
+        if (gameOver) {
+            restartGame();
+            return;
+        }
+        updateMouse(e.clientX, e.clientY);
+        shootSnowball(mouse.x, mouse.y);
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameOver) {
+            restartGame();
+            return;
+        }
+        updateMouse(e.touches[0].clientX, e.touches[0].clientY);
+        shootSnowball(mouse.x, mouse.y);
+    }, { passive: false });
+
+    // Бросок снежка
+    function shootSnowball(tx, ty) {
+        snowballs.push({
+            startX: canvas.width / 2,
+            startY: canvas.height + 20,
+            x: canvas.width / 2,
+            y: canvas.height + 20,
+            targetX: tx,
+            targetY: ty,
+            progress: 0,
+            speed: 0.08
+        });
+    }
+
+    // Создание мишени
+    /*function spawnTarget() {
+        const rows =;
+        const y = rows[Math.floor(Math.random() * rows.length)];
+        const fromLeft = Math.random() > 0.5;
+        const speed = (2 + Math.random() * 2.5) * (fromLeft ? 1 : -1);
+
+        const rand = Math.random();
+        let type = 'bauble'; // Обычный шар (+10 очков)
+        if (rand < 0.2) type = 'bomb'; // Хлопушка-бомба (-15 очков)
+        else if (rand < 0.35) type = 'gold'; // Золотой шар (+25 очков и +3 сек)
+
+        targets.push({
+            x: fromLeft ? -40 : canvas.width + 40,
+            y: y,
+            radius: 26,
+            speed: speed,
+            type: type,
+            color: ['#e94560', '#00b4d8', '#06d6a0', '#ff9f1c'][Math.floor(Math.random() * 4)],
+            wobble: Math.random() * Math.PI * 2
+        });
+    }*/
+
+    // Эффект разлетающихся снежинок при попадании
+    function createExplosion(x, y, color) {
+        for (let i = 0; i < 14; i++) {
+            const angle = (Math.PI * 2 / 14) * i;
+            const speed = 1 + Math.random() * 3;
+            particles.push({
+                x: x,
+                y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1,
+                color: color
+            });
+        }
+    }
+
+    function restartGame() {
+        score = 0;
+        timeLeft = 45;
+        targets = [];
+        snowballs = [];
+        particles = [];
+        gameOver = false;
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+    }
+    // Исправление массива рядов для мишеней (если в 1 части он остался пустым)
+    const targetRows = new Array(130, 230, 330);
+
+    // Переопределяем spawnTarget с точными координатами рядов
+    spawnTarget = function() {
+        const y = targetRows[Math.floor(Math.random() * targetRows.length)];
+        const fromLeft = Math.random() > 0.5;
+        const speed = (2 + Math.random() * 2.5) * (fromLeft ? 1 : -1);
+
+        const rand = Math.random();
+        let type = 'bauble';
+        if (rand < 0.2) type = 'bomb';
+        else if (rand < 0.35) type = 'gold';
+
+        targets.push({
+            x: fromLeft ? -40 : canvas.width + 40,
+            y: y,
+            radius: 26,
+            speed: speed,
+            type: type,
+            color: ['#e94560', '#00b4d8', '#06d6a0', '#ff9f1c'][Math.floor(Math.random() * 4)],
+            wobble: Math.random() * Math.PI * 2
+        });
+    };
+
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawTarget(t) {
+        ctx.save();
+        const wy = t.y + Math.sin(t.wobble) * 5;
+
+        // Ниточка сверху
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(t.x, wy - t.radius);
+        ctx.lineTo(t.x, wy - t.radius - 35);
+        ctx.stroke();
+
+        if (t.type === 'bomb') {
+            // Бомба-хлопушка
+            ctx.fillStyle = '#2b2d42';
+            ctx.beginPath();
+            ctx.arc(t.x, wy, t.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ef233c';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Фитиль и искра
+            ctx.strokeStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.moveTo(t.x, wy - t.radius);
+            ctx.quadraticCurveTo(t.x + 8, wy - t.radius - 10, t.x + 14, wy - t.radius - 6);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ff5400';
+            ctx.beginPath();
+            ctx.arc(t.x + 14, wy - t.radius - 6, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Крестик опасности
+            ctx.strokeStyle = '#ef233c';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(t.x - 8, wy - 8);
+            ctx.lineTo(t.x + 8, wy + 8);
+            ctx.moveTo(t.x + 8, wy - 8);
+            ctx.lineTo(t.x - 8, wy + 8);
+            ctx.stroke();
+        } else {
+            // Новогодний шар (обычный или золотой)
+            ctx.fillStyle = t.type === 'gold' ? '#ffd166' : t.color;
+            ctx.beginPath();
+            ctx.arc(t.x, wy, t.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Крепление шара
+            ctx.fillStyle = '#adb5bd';
+            ctx.fillRect(t.x - 6, wy - t.radius - 5, 12, 6);
+
+            // Блик
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.arc(t.x - 8, wy - 8, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Звездочка на золотом шаре
+            if (t.type === 'gold') {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('+3с', t.x, wy + 2);
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawCrosshair(x, y) {
+        ctx.save();
+        ctx.strokeStyle = '#00f5d4';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x - 22, y);
+        ctx.lineTo(x + 22, y);
+        ctx.moveTo(x, y - 22);
+        ctx.lineTo(x, y + 22);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function update(dt) {
+        if (gameOver) return;
+
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+            timeLeft = 0;
+            gameOver = true;
+            return;
+        }
+
+        // Снег
+        snowflakes.forEach(s => {
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        });
+
+        // Спавн мишеней
+        spawnTimer += dt;
+        if (spawnTimer > 0.75) {
+            spawnTarget();
+            spawnTimer = 0;
+        }
+
+        // Движение мишеней
+        for (let i = targets.length - 1; i >= 0; i--) {
+            let t = targets[i];
+            t.x += t.speed;
+            t.wobble += 0.08;
+
+            if (t.x < -60 || t.x > canvas.width + 60) {
+                targets.splice(i, 1);
+            }
+        }
+
+        // Полет снежков
+        for (let i = snowballs.length - 1; i >= 0; i--) {
+            let sb = snowballs[i];
+            sb.progress += sb.speed;
+            sb.x = sb.startX + (sb.targetX - sb.startX) * sb.progress;
+            sb.y = sb.startY + (sb.targetY - sb.startY) * sb.progress - Math.sin(sb.progress * Math.PI) * 80;
+
+            // Момент прилета снежка в цель
+            if (sb.progress >= 1) {
+                let hit = false;
+                for (let j = targets.length - 1; j >= 0; j--) {
+                    let t = targets[j];
+                    const wy = t.y + Math.sin(t.wobble) * 5;
+                    const dist = Math.hypot(sb.targetX - t.x, sb.targetY - wy);
+
+                    if (dist <= t.radius + 8) {
+                        hit = true;
+                        if (t.type === 'bomb') {
+                            score = Math.max(0, score - 15);
+                            createExplosion(t.x, wy, '#ef233c');
+                        } else if (t.type === 'gold') {
+                            score += 25;
+                            timeLeft = Math.min(60, timeLeft + 3);
+                            createExplosion(t.x, wy, '#ffd166');
+                        } else {
+                            score += 10;
+                            createExplosion(t.x, wy, '#ffffff');
+                        }
+                        targets.splice(j, 1);
+                        break;
+                    }
+                }
+                if (!hit) {
+                    createExplosion(sb.targetX, sb.targetY, 'rgba(255,255,255,0.5)');
+                }
+                snowballs.splice(i, 1);
+            }
+        }
+
+        // Частицы
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= 0.04;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        snowflakes.forEach(s => {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Направляющие веревки тира
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 2;
+        targetRows.forEach(ry => {
+            ctx.beginPath();
+            ctx.moveTo(0, ry - 60);
+            ctx.lineTo(canvas.width, ry - 60);
+            ctx.stroke();
+        });
+
+        // Мишени
+        targets.forEach(t => drawTarget(t));
+
+        // Летящие снежки (уменьшаются по мере удаления)
+        snowballs.forEach(sb => {
+            const radius = Math.max(6, 22 * (1 - sb.progress * 0.65));
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(sb.x, sb.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Частицы взрыва
+        particles.forEach(p => {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Прицел
+        if (!gameOver) {
+            drawCrosshair(mouse.x, mouse.y);
+        }
+
+        // Интерфейс
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 20, 35);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = timeLeft <= 10 ? '#ef233c' : '#ffd166';
+        ctx.fillText(`Время: ${Math.ceil(timeLeft)} с`, canvas.width - 20, 35);
+
+        // Экран конца игры
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#e94560';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ВРЕМЯ ВЫШЛО!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '22px Arial';
+            ctx.fillText(`Ваш результат: ${score} очков`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+
+        update(dt);
+        draw();
+
+        if (!gameOver) {
+            requestAnimationFrame(loop);
+        }
+    }
+
+    requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>

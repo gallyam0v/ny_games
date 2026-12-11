@@ -1,0 +1,359 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 5: Ледяной Арканоид</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b132b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0b132b, #1c2541);
+            border: 3px solid #5bc0be;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(91, 192, 190, 0.25);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="540" height="600"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let score = 0;
+    let lives = 3;
+    let gameOver = false;
+    let gameWon = false;
+
+    // Ледяная платформа (игрок)
+    const paddle = {
+        width: 100,
+        height: 16,
+        x: canvas.width / 2 - 50,
+        y: canvas.height - 35,
+        speed: 8
+    };
+
+    // Снежок-шарик
+    const ball = {
+        x: canvas.width / 2,
+        y: canvas.height - 55,
+        radius: 9,
+        speed: 5,
+        dx: 4,
+        dy: -4
+    };
+
+    // Настройки сетки блоков
+    const brickRowCount = 5;
+    const brickColumnCount = 7;
+    const brickWidth = 64;
+    const brickHeight = 22;
+    const brickPadding = 8;
+    const brickOffsetTop = 65;
+    const brickOffsetLeft = 22;
+
+    const rowColors = new Array('#e63946', '#f77f00', '#fcbf49', '#2a9d8f', '#4361ee');
+    let bricks = new Array();
+    let snow = new Array();
+
+    for (let i = 0; i < 45; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.8 + 0.3
+        });
+    }
+
+    function initBricks() {
+        bricks = new Array();
+        for (let r = 0; r < brickRowCount; r++) {
+            let row = new Array();
+            for (let c = 0; c < brickColumnCount; c++) {
+                row.push({
+                    x: c * (brickWidth + brickPadding) + brickOffsetLeft,
+                    y: r * (brickHeight + brickPadding) + brickOffsetTop,
+                    status: 1,
+                    color: rowColors.at(r % rowColors.length)
+                });
+            }
+            bricks.push(row);
+        }
+    }
+
+    function resetBall() {
+        ball.x = canvas.width / 2;
+        ball.y = canvas.height - 55;
+        ball.dx = (Math.random() > 0.5 ? 1 : -1) * 4;
+        ball.dy = -4;
+    }
+
+    function restartGame() {
+        score = 0;
+        lives = 3;
+        gameOver = false;
+        gameWon = false;
+        paddle.x = canvas.width / 2 - paddle.width / 2;
+        initBricks();
+        resetBall();
+    }
+
+    // Управление клавиатурой, мышью и тачем
+    const keys = { ArrowLeft: false, ArrowRight: false };
+    window.addEventListener('keydown', (e) => {
+        if (e.code in keys) keys.ArrowLeft = (e.code === 'ArrowLeft') ? true : keys.ArrowLeft;
+        if (e.code in keys) keys.ArrowRight = (e.code === 'ArrowRight') ? true : keys.ArrowRight;
+        if (e.code === 'Space' && (gameOver || gameWon)) restartGame();
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft') keys.ArrowLeft = false;
+        if (e.code === 'ArrowRight') keys.ArrowRight = false;
+    });
+
+    function movePaddle(clientX) {
+        if (gameOver || gameWon) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        let targetX = (clientX - rect.left) * scaleX - paddle.width / 2;
+        paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, targetX));
+    }
+
+    canvas.addEventListener('mousemove', (e) => movePaddle(e.clientX));
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        movePaddle(e.touches.item(0).clientX);
+    }, { passive: false });
+    canvas.addEventListener('click', () => {
+        if (gameOver || gameWon) restartGame();
+    });
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawPaddle() {
+        ctx.save();
+        // Основа ледяной платформы
+        ctx.fillStyle = '#5bc0be';
+        ctx.beginPath();
+        ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
+        ctx.fill();
+
+        // Снежная шапка сверху
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(paddle.x, paddle.y, paddle.width, 6, 4);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawBall() {
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#6fffe9';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawBricks() {
+        for (let r = 0; r < brickRowCount; r++) {
+            let row = bricks.at(r);
+            for (let c = 0; c < brickColumnCount; c++) {
+                let b = row.at(c);
+                if (b.status === 1) {
+                    ctx.save();
+                    // Тело подарка-блока
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath();
+                    ctx.roundRect(b.x, b.y, brickWidth, brickHeight, 4);
+                    ctx.fill();
+
+                    // Золотая лента посередине
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                    ctx.fillRect(b.x + brickWidth / 2 - 3, b.y, 6, brickHeight);
+                    ctx.fillRect(b.x, b.y + brickHeight / 2 - 2, brickWidth, 4);
+                    ctx.restore();
+                }
+            }
+        }
+    }
+
+    function drawHeart(x, y, size) {
+        ctx.save();
+        ctx.fillStyle = '#ff2a5f';
+        ctx.beginPath();
+        const topCurveHeight = size * 0.3;
+        ctx.moveTo(x, y + topCurveHeight);
+        ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + topCurveHeight);
+        ctx.bezierCurveTo(x - size / 2, y + (size + topCurveHeight) / 2, x, y + (size + topCurveHeight) / 1.5, x, y + size);
+        ctx.bezierCurveTo(x, y + (size + topCurveHeight) / 1.5, x + size / 2, y + (size + topCurveHeight) / 2, x + size / 2, y + topCurveHeight);
+        ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + topCurveHeight);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // --- ЛОГИКА ---
+
+    function collisionDetection() {
+        let activeBricks = 0;
+        for (let r = 0; r < brickRowCount; r++) {
+            let row = bricks.at(r);
+            for (let c = 0; c < brickColumnCount; c++) {
+                let b = row.at(c);
+                if (b.status === 1) {
+                    activeBricks++;
+                    if (
+                        ball.x + ball.radius > b.x &&
+                        ball.x - ball.radius < b.x + brickWidth &&
+                        ball.y + ball.radius > b.y &&
+                        ball.y - ball.radius < b.y + brickHeight
+                    ) {
+                        ball.dy = -ball.dy;
+                        b.status = 0;
+                        score += 10;
+                        activeBricks--;
+                    }
+                }
+            }
+        }
+        if (activeBricks === 0) {
+            gameWon = true;
+        }
+    }
+
+    function update() {
+        // Фоновый снег
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        if (gameOver || gameWon) return;
+
+        // Движение платформы с клавиатуры
+        if (keys.ArrowLeft) paddle.x -= paddle.speed;
+        if (keys.ArrowRight) paddle.x += paddle.speed;
+        paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, paddle.x));
+
+        // Движение снежка
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        // Отскок от левой и правой стен
+        if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+            ball.dx = -ball.dx;
+        }
+        // Отскок от потолка
+        if (ball.y - ball.radius < 0) {
+            ball.dy = -ball.dy;
+        }
+
+        // Отскок от платформы (с изменением угла в зависимости от места удара)
+        if (
+            ball.y + ball.radius >= paddle.y &&
+            ball.y - ball.radius <= paddle.y + paddle.height &&
+            ball.x >= paddle.x &&
+            ball.x <= paddle.x + paddle.width &&
+            ball.dy > 0
+        ) {
+            let hitPoint = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+            let angle = hitPoint * (Math.PI / 3);
+            let currentSpeed = Math.min(8.5, Math.hypot(ball.dx, ball.dy) + 0.15);
+            ball.dx = currentSpeed * Math.sin(angle);
+            ball.dy = -currentSpeed * Math.cos(angle);
+        }
+
+        // Потеря шарика внизу экрана
+        if (ball.y - ball.radius > canvas.height) {
+            lives--;
+            if (lives <= 0) {
+                gameOver = true;
+            } else {
+                resetBall();
+            }
+        }
+
+        collisionDetection();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        drawBricks();
+        drawPaddle();
+        drawBall();
+
+        // Интерфейс
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 15, 30);
+
+        for (let i = 0; i < lives; i++) {
+            drawHeart(canvas.width - 25 - (i * 28), 14, 18);
+        }
+
+        // Экраны завершения
+        if (gameOver || gameWon) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = gameWon ? '#6fffe9' : '#ff2a5f';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(gameWon ? 'ПОБЕДА!' : 'СНЕЖОК УПАЛ!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Набрано очков: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    initBricks();
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

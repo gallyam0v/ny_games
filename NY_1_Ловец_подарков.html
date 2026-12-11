@@ -1,0 +1,326 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 1: Ловец подарков</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b192c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0b192c, #1e3e62);
+            border: 3px solid #ff6500;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="450" height="650"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let score = 0;
+    let lives = 3;
+    let gameOver = false;
+    let gameSpeed = 3;
+    let frameCount = 0;
+
+    const player = {
+        x: canvas.width / 2 - 40,
+        y: canvas.height - 65,
+        width: 80,
+        height: 35,
+        speed: 7
+    };
+
+    const giftColors = [
+        { box: '#e63946', ribbon: '#ffd166' },
+        { box: '#2a9d8f', ribbon: '#ffffff' },
+        { box: '#4361ee', ribbon: '#f72585' },
+        { box: '#f77f00', ribbon: '#fcbf49' }
+    ];
+
+    let items = [];
+    let snowflakes = [];
+
+    for (let i = 0; i < 50; i++) {
+        snowflakes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            radius: Math.random() * 3 + 1,
+            speed: Math.random() * 1 + 0.5
+        });
+    }
+
+    const keys = { ArrowLeft: false, ArrowRight: false };
+    window.addEventListener('keydown', (e) => {
+        if (e.code in keys) keys[e.code] = true;
+        if (e.code === 'Space' && gameOver) restartGame();
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.code in keys) keys[e.code] = false;
+    });
+
+    function movePlayer(clientX) {
+        if (gameOver) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        let targetX = (clientX - rect.left) * scaleX - player.width / 2;
+        player.x = Math.max(0, Math.min(canvas.width - player.width, targetX));
+    }
+
+    canvas.addEventListener('mousemove', (e) => movePlayer(e.clientX));
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        movePlayer(e.touches[0].clientX);
+    }, { passive: false });
+    canvas.addEventListener('click', () => {
+        if (gameOver) restartGame();
+    });
+
+    function spawnItem() {
+        const isBad = Math.random() < 0.25;
+        items.push({
+            x: Math.random() * (canvas.width - 40) + 5,
+            y: -35,
+            size: 32,
+            speed: gameSpeed + Math.random() * 2,
+            type: isBad ? 'coal' : 'gift',
+            color: giftColors[Math.floor(Math.random() * giftColors.length)]
+        });
+    }
+
+    function restartGame() {
+        score = 0;
+        lives = 3;
+        gameSpeed = 3;
+        items = [];
+        gameOver = false;
+        loop();
+    }
+    function drawSleigh(x, y, w, h) {
+        ctx.save();
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + h);
+        ctx.lineTo(x + w - 5, y + h);
+        ctx.quadraticCurveTo(x + w + 8, y + h, x + w + 5, y + h - 10);
+        ctx.stroke();
+
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x + 20, y + h);
+        ctx.lineTo(x + 20, y + h - 10);
+        ctx.moveTo(x + w - 20, y + h);
+        ctx.lineTo(x + w - 20, y + h - 10);
+        ctx.stroke();
+
+        ctx.fillStyle = '#d90429';
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + 5);
+        ctx.lineTo(x + w - 5, y + 10);
+        ctx.lineTo(x + w - 12, y + h - 8);
+        ctx.lineTo(x + 12, y + h - 8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawGift(x, y, size, colorObj) {
+        ctx.save();
+        ctx.fillStyle = colorObj.box;
+        ctx.fillRect(x, y, size, size);
+
+        ctx.fillStyle = colorObj.ribbon;
+        const ribbonWidth = size * 0.22;
+        ctx.fillRect(x + (size - ribbonWidth) / 2, y, ribbonWidth, size);
+        ctx.fillRect(x, y + (size - ribbonWidth) / 2, size, ribbonWidth);
+
+        ctx.beginPath();
+        ctx.arc(x + size / 2 - 4, y - 2, 4, 0, Math.PI * 2);
+        ctx.arc(x + size / 2 + 4, y - 2, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawCoal(x, y, size) {
+        ctx.save();
+        ctx.fillStyle = '#2b2d42';
+        ctx.strokeStyle = '#1a1b26';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(x + size * 0.2, y);
+        ctx.lineTo(x + size * 0.8, y + size * 0.1);
+        ctx.lineTo(x + size, y + size * 0.6);
+        ctx.lineTo(x + size * 0.7, y + size);
+        ctx.lineTo(x + size * 0.1, y + size * 0.85);
+        ctx.lineTo(x, y + size * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#4a4e69';
+        ctx.beginPath();
+        ctx.moveTo(x + size * 0.25, y + size * 0.2);
+        ctx.lineTo(x + size * 0.5, y + size * 0.25);
+        ctx.lineTo(x + size * 0.3, y + size * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawHeart(x, y, size) {
+        ctx.save();
+        ctx.fillStyle = '#ff2a5f';
+        ctx.beginPath();
+        const topCurveHeight = size * 0.3;
+        ctx.moveTo(x, y + topCurveHeight);
+        ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + topCurveHeight);
+        ctx.bezierCurveTo(x - size / 2, y + (size + topCurveHeight) / 2, x, y + (size + topCurveHeight) / 1.5, x, y + size);
+        ctx.bezierCurveTo(x, y + (size + topCurveHeight) / 1.5, x + size / 2, y + (size + topCurveHeight) / 2, x + size / 2, y + topCurveHeight);
+        ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + topCurveHeight);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function update() {
+        if (gameOver) return;
+
+        if (keys.ArrowLeft) player.x -= player.speed;
+        if (keys.ArrowRight) player.x += player.speed;
+        player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+
+        snowflakes.forEach(s => {
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        });
+
+        frameCount++;
+        if (frameCount % Math.max(20, 60 - Math.floor(score / 5)) === 0) {
+            spawnItem();
+        }
+
+        gameSpeed = 3 + score * 0.05;
+
+        for (let i = items.length - 1; i >= 0; i--) {
+            let item = items[i];
+            item.y += item.speed;
+
+            if (
+                item.x < player.x + player.width &&
+                item.x + item.size > player.x &&
+                item.y < player.y + player.height &&
+                item.y + item.size > player.y
+            ) {
+                if (item.type === 'gift') {
+                    score++;
+                } else {
+                    lives--;
+                    if (lives <= 0) gameOver = true;
+                }
+                items.splice(i, 1);
+                continue;
+            }
+
+            if (item.y > canvas.height) {
+                if (item.type === 'gift') {
+                    lives--;
+                    if (lives <= 0) gameOver = true;
+                }
+                items.splice(i, 1);
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        snowflakes.forEach(s => {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, canvas.height - 25, canvas.width, 25);
+
+        drawSleigh(player.x, player.y, player.width, player.height);
+
+        items.forEach(item => {
+            if (item.type === 'gift') {
+                drawGift(item.x, item.y, item.size, item.color);
+            } else {
+                drawCoal(item.x, item.y, item.size);
+            }
+        });
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${score}`, 15, 32);
+
+        for (let i = 0; i < lives; i++) {
+            drawHeart(canvas.width - 25 - (i * 28), 16, 20);
+        }
+
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#ff6500';
+            ctx.font = 'bold 36px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ИГРА ОКОНЧЕНА!', canvas.width / 2, canvas.height / 2 - 40);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '24px Arial';
+            ctx.fillText(`Собрано подарков: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '18px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 60);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        if (!gameOver) {
+            requestAnimationFrame(loop);
+        }
+    }
+
+    loop();
+</script>
+
+</body>
+</html>

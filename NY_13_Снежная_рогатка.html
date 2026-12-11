@@ -1,0 +1,490 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 13: Снежная рогатка</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #091526;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);
+            border: 3px solid #38bdf8;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+            cursor: grab;
+            max-width: 100%;
+            max-height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="760" height="460"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const groundY = canvas.height - 45;
+    const slingX = 140;
+    const slingY = groundY - 75;
+    const maxPull = 85;
+    const gravity = 0.28;
+
+    let level = 1;
+    let shotsLeft = 5;
+    let score = 0;
+    let gameState = 'aiming'; // aiming, flying, won, lost
+    let isDragging = false;
+
+    const snowball = {
+        x: slingX,
+        y: slingY,
+        vx: 0,
+        vy: 0,
+        radius: 14
+    };
+
+    let blocks = new Array();
+    let targets = new Array();
+    let particles = new Array();
+    let snow = new Array();
+
+    for (let i = 0; i < 50; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.8 + 0.3
+        });
+    }
+
+    function initLevel(lvl) {
+        blocks = new Array();
+        targets = new Array();
+        particles = new Array();
+        shotsLeft = 5;
+        gameState = 'aiming';
+        resetSnowball();
+
+        const baseX = 500;
+        if (lvl % 2 === 1) {
+            // Крепость 1: Две башни с перекладиной
+            blocks.push({ x: baseX, y: groundY - 80, w: 22, h: 80, hp: 2 });
+            blocks.push({ x: baseX + 80, y: groundY - 80, w: 22, h: 80, hp: 2 });
+            blocks.push({ x: baseX - 10, y: groundY - 100, w: 122, h: 20, hp: 2 });
+
+            targets.push({ x: baseX + 51, y: groundY - 16, r: 16, alive: true });
+            targets.push({ x: baseX + 51, y: groundY - 116, r: 16, alive: true });
+        } else {
+            // Крепость 2: Пирамида
+            blocks.push({ x: baseX - 20, y: groundY - 70, w: 20, h: 70, hp: 2 });
+            blocks.push({ x: baseX + 45, y: groundY - 70, w: 20, h: 70, hp: 2 });
+            blocks.push({ x: baseX + 110, y: groundY - 70, w: 20, h: 70, hp: 2 });
+            blocks.push({ x: baseX - 25, y: groundY - 90, w: 160, h: 20, hp: 2 });
+            blocks.push({ x: baseX + 20, y: groundY - 145, w: 70, h: 55, hp: 2 });
+
+            targets.push({ x: baseX + 22, y: groundY - 16, r: 16, alive: true });
+            targets.push({ x: baseX + 87, y: groundY - 16, r: 16, alive: true });
+            targets.push({ x: baseX + 55, y: groundY - 161, r: 16, alive: true });
+        }
+    }
+
+    function resetSnowball() {
+        snowball.x = slingX;
+        snowball.y = slingY;
+        snowball.vx = 0;
+        snowball.vy = 0;
+        isDragging = false;
+    }
+
+    function createBurst(x, y, color) {
+        for (let i = 0; i < 12; i++) {
+            const a = (Math.PI * 2 / 12) * i;
+            const sp = 1.5 + Math.random() * 2.5;
+            particles.push({
+                x: x, y: y,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp,
+                life: 1,
+                color: color
+            });
+        }
+    }
+
+    function getCanvasCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (clientX - rect.left) * (canvas.width / rect.width),
+            y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+    }
+
+    function onPointerDown(clientX, clientY) {
+        if (gameState === 'won') {
+            level++;
+            initLevel(level);
+            return;
+        }
+        if (gameState === 'lost') {
+            level = 1;
+            score = 0;
+            initLevel(level);
+            return;
+        }
+        if (gameState !== 'aiming') return;
+
+        const pos = getCanvasCoords(clientX, clientY);
+        if (Math.hypot(pos.x - snowball.x, pos.y - snowball.y) <= 35) {
+            isDragging = true;
+        }
+    }
+
+    function onPointerMove(clientX, clientY) {
+        if (!isDragging || gameState !== 'aiming') return;
+        const pos = getCanvasCoords(clientX, clientY);
+        let dx = pos.x - slingX;
+        let dy = pos.y - slingY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > maxPull) {
+            dx = (dx / dist) * maxPull;
+            dy = (dy / dist) * maxPull;
+        }
+        snowball.x = slingX + dx;
+        snowball.y = slingY + dy;
+    }
+
+    function onPointerUp() {
+        if (!isDragging || gameState !== 'aiming') return;
+        isDragging = false;
+
+        const dx = slingX - snowball.x;
+        const dy = slingY - snowball.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 15) {
+            snowball.vx = dx * 0.19;
+            snowball.vy = dy * 0.19;
+            shotsLeft--;
+            gameState = 'flying';
+        } else {
+            resetSnowball();
+        }
+    }
+
+    canvas.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', onPointerUp);
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        onPointerDown(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }, { passive: false });
+    window.addEventListener('touchmove', (e) => {
+        if (isDragging) onPointerMove(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }, { passive: false });
+    window.addEventListener('touchend', onPointerUp);
+    // --- ВЕКТОРНАЯ ОТРИСОВКА ---
+
+    function drawSlingshot() {
+        ctx.save();
+        // Задняя ветвь рогатки (леденец)
+        ctx.strokeStyle = '#9b2226';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(slingX, groundY);
+        ctx.lineTo(slingX, slingY + 25);
+        ctx.lineTo(slingX - 12, slingY - 5);
+        ctx.stroke();
+
+        // Резинка к задней ветви
+        if (gameState === 'aiming') {
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(slingX - 12, slingY - 5);
+            ctx.lineTo(snowball.x, snowball.y);
+            ctx.stroke();
+        }
+
+        // Снежок
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#bae6fd';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(snowball.x, snowball.y, snowball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Передняя ветвь рогатки
+        ctx.strokeStyle = '#e63946';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(slingX, slingY + 25);
+        ctx.lineTo(slingX + 12, slingY - 2);
+        ctx.stroke();
+
+        // Резинка к передней ветви
+        if (gameState === 'aiming') {
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(slingX + 12, slingY - 2);
+            ctx.lineTo(snowball.x, snowball.y);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function drawTrajectory() {
+        if (!isDragging || gameState !== 'aiming') return;
+        const vx = (slingX - snowball.x) * 0.19;
+        const vy = (slingY - snowball.y) * 0.19;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        for (let t = 3; t < 35; t += 3) {
+            const px = snowball.x + vx * t;
+            const py = snowball.y + vy * t + 0.5 * gravity * t * t;
+            if (py > groundY) break;
+            ctx.beginPath();
+            ctx.arc(px, py, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawFortress() {
+        // Ледяные блоки
+        for (let i = 0; i < blocks.length; i++) {
+            let b = blocks.at(i);
+            if (b.hp <= 0) continue;
+            ctx.save();
+            ctx.fillStyle = b.hp === 2 ? '#48cae4' : '#90e0ef';
+            ctx.strokeStyle = '#caf0f8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(b.x, b.y, b.w, b.h, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // Трещина, если блок повреждён
+            if (b.hp === 1) {
+                ctx.strokeStyle = '#0077b6';
+                ctx.beginPath();
+                ctx.moveTo(b.x + 4, b.y + 4);
+                ctx.lineTo(b.x + b.w - 4, b.y + b.h - 4);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Злые ледяные гоблины (цели)
+        for (let i = 0; i < targets.length; i++) {
+            let t = targets.at(i);
+            if (!t.alive) continue;
+            ctx.save();
+            ctx.fillStyle = '#06d6a0';
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Глаза и брови
+            ctx.fillStyle = '#1d3557';
+            ctx.beginPath();
+            ctx.arc(t.x - 5, t.y - 3, 2.5, 0, Math.PI * 2);
+            ctx.arc(t.x + 5, t.y - 3, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Колпак
+            ctx.fillStyle = '#e63946';
+            ctx.beginPath();
+            ctx.moveTo(t.x - 10, t.y - 12);
+            ctx.lineTo(t.x + 10, t.y - 12);
+            ctx.lineTo(t.x, t.y - 25);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    // --- ФИЗИКА И ЛОГИКА ---
+
+    function update() {
+        // Фоновый снег
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            s.y += s.speed;
+            if (s.y > canvas.height) {
+                s.y = 0;
+                s.x = Math.random() * canvas.width;
+            }
+        }
+
+        // Частицы разрушения
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles.at(i);
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= 0.035;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        if (gameState !== 'flying') return;
+
+        // Полёт снежка
+        snowball.vy += gravity;
+        snowball.x += snowball.vx;
+        snowball.y += snowball.vy;
+
+        // Столкновение с ледяными блоками
+        for (let i = 0; i < blocks.length; i++) {
+            let b = blocks.at(i);
+            if (b.hp <= 0) continue;
+
+            if (
+                snowball.x + snowball.radius > b.x &&
+                snowball.x - snowball.radius < b.x + b.w &&
+                snowball.y + snowball.radius > b.y &&
+                snowball.y - snowball.radius < b.y + b.h
+            ) {
+                b.hp--;
+                score += 20;
+                createBurst(snowball.x, snowball.y, '#90e0ef');
+                snowball.vx *= 0.55;
+                snowball.vy = -Math.abs(snowball.vy) * 0.45;
+            }
+        }
+
+        // Столкновение с целями (гоблинами)
+        for (let i = 0; i < targets.length; i++) {
+            let t = targets.at(i);
+            if (!t.alive) continue;
+
+            if (Math.hypot(snowball.x - t.x, snowball.y - t.y) <= snowball.radius + t.r) {
+                t.alive = false;
+                score += 100;
+                createBurst(t.x, t.y, '#06d6a0');
+                snowball.vx *= 0.7;
+            }
+        }
+
+        // Проверка условий завершения броска
+        const outOfBounds = snowball.x > canvas.width + 30 || snowball.x < -30 || snowball.y + snowball.radius >= groundY;
+        const stopped = Math.hypot(snowball.vx, snowball.vy) < 0.8 && snowball.y > groundY - 25;
+
+        if (outOfBounds || stopped) {
+            createBurst(snowball.x, Math.min(groundY, snowball.y), '#ffffff');
+
+            let aliveTargets = 0;
+            for (let i = 0; i < targets.length; i++) {
+                if (targets.at(i).alive) aliveTargets++;
+            }
+
+            if (aliveTargets === 0) {
+                score += shotsLeft * 50;
+                gameState = 'won';
+            } else if (shotsLeft <= 0) {
+                gameState = 'lost';
+            } else {
+                gameState = 'aiming';
+                resetSnowball();
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Снег
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let i = 0; i < snow.length; i++) {
+            let s = snow.at(i);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Земля (сугроб)
+        ctx.fillStyle = '#e0fbfc';
+        ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+
+        drawTrajectory();
+        drawFortress();
+        drawSlingshot();
+
+        // Частицы
+        for (let i = 0; i < particles.length; i++) {
+            let p = particles.at(i);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Интерфейс
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Уровень: ${level}   Очки: ${score}`, 20, 32);
+
+        // Оставшиеся снежки (иконки)
+        ctx.textAlign = 'right';
+        ctx.fillText('Снежки:', canvas.width - 135, 32);
+        for (let i = 0; i < shotsLeft; i++) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 115 + i * 22, 26, 7, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Экраны победы / поражения
+        if (gameState === 'won' || gameState === 'lost') {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = gameState === 'won' ? '#38bdf8' : '#ef4444';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(gameState === 'won' ? 'КРЕПОСТЬ РАЗРУШЕНА!' : 'СНЕЖКИ ЗАКОНЧИЛИСЬ!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Текущий счёт: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText(gameState === 'won' ? 'Кликните для следующего уровня' : 'Кликните, чтобы начать заново', canvas.width / 2, canvas.height / 2 + 55);
+        }
+    }
+
+    initLevel(level);
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>
