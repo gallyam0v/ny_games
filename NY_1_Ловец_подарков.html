@@ -32,13 +32,14 @@
 
 <canvas id="gameCanvas" width="450" height="650"></canvas>
 
-<!-- Кнопка в окне проигрыша (Game Over) -->
-<button id="save-score-btn">Сохранить рекорд</button>
-
-<!-- Блок, куда загрузится топ-15 -->
-<div id="leaderboard-box"></div>
+<script src="leaderboard.js"></script>
 
 <script>
+
+  const GAME_ID = 'game_1'; // Меняйте только это название в каждой из 20 игр
+  let roundStartTime = Date.now();
+
+
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -114,7 +115,10 @@
     }
 
     function restartGame() {
-        score = 0;
+
+roundStartTime = Date.now();
+
+        //score = 0;
         lives = 3;
         gameSpeed = 3;
         items = [];
@@ -299,6 +303,12 @@
         }
 
         if (gameOver) {
+
+  // Внутри вашей логики проигрыша:
+  const durationSec = (Date.now() - roundStartTime) / 1000;
+  LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+
+
             ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -327,35 +337,8 @@
 
     loop();
 
-const GAME_ID = 'game_1'; // Уникальный ID этой игры из GAMES_CONFIG
-let startTime = Date.now(); // Засекаем старт раунда для античита
-
-// 1. При загрузке страницы сразу показываем текущий топ
-LeaderboardAPI.renderLeaderboard(GAME_ID, 'leaderboard-box');
-
-// 2. При нажатии кнопки «Сохранить рекорд»
-document.getElementById('save-score-btn').onclick = async function() {
-  const btn = this;
-  btn.disabled = true; // Защита от двойного клика пока идет запрос
-  btn.textContent = 'Сохранение...';
-
-  const durationSec = (Date.now() - startTime) / 1000;
-  const saved = await LeaderboardAPI.saveScore(GAME_ID, currentScore, durationSec);
-
-  if (saved) {
-    btn.textContent = 'Сохранено!';
-    // Обновляем таблицу лидеров, чтобы игрок сразу увидел себя в топе
-    await LeaderboardAPI.renderLeaderboard(GAME_ID, 'leaderboard-box');
-  } else {
-    btn.disabled = false;
-    btn.textContent = 'Сохранить рекорд';
-  }
-};
-
 
 </script>
-
-<script src="leaderboard.js"></script>
 
 </body>
 </html>
