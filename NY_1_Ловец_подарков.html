@@ -118,7 +118,7 @@
 
 roundStartTime = Date.now();
 
-        //score = 0;
+        score = 0;
         lives = 3;
         gameSpeed = 3;
         items = [];
@@ -302,13 +302,7 @@ roundStartTime = Date.now();
             drawHeart(canvas.width - 25 - (i * 28), 16, 20);
         }
 
-        if (gameOver) {
-
-  // Внутри вашей логики проигрыша:
-  const durationSec = (Date.now() - roundStartTime) / 1000;
-  LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-
-
+         if (gameOver) {
             ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -324,7 +318,18 @@ roundStartTime = Date.now();
             ctx.font = '18px Arial';
             ctx.fillStyle = '#aaaaaa';
             ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 60);
-        }
+
+            // Открываем окно рекордов через 0.7 сек после проигрыша
+            setTimeout(() => {
+                if (typeof LeaderboardAPI !== 'undefined') {
+                    const durationSec = (Date.now() - roundStartTime) / 1000;
+                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+                } else {
+                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+                }
+            }, 700);
+        }
+
     }
 
     function loop() {
