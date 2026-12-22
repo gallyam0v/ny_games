@@ -326,6 +326,33 @@
     }
 
     loop();
+
+const GAME_ID = 'game_1'; // Уникальный ID этой игры из GAMES_CONFIG
+let startTime = Date.now(); // Засекаем старт раунда для античита
+
+// 1. При загрузке страницы сразу показываем текущий топ
+LeaderboardAPI.renderLeaderboard(GAME_ID, 'leaderboard-box');
+
+// 2. При нажатии кнопки «Сохранить рекорд»
+document.getElementById('save-score-btn').onclick = async function() {
+  const btn = this;
+  btn.disabled = true; // Защита от двойного клика пока идет запрос
+  btn.textContent = 'Сохранение...';
+
+  const durationSec = (Date.now() - startTime) / 1000;
+  const saved = await LeaderboardAPI.saveScore(GAME_ID, currentScore, durationSec);
+
+  if (saved) {
+    btn.textContent = 'Сохранено!';
+    // Обновляем таблицу лидеров, чтобы игрок сразу увидел себя в топе
+    await LeaderboardAPI.renderLeaderboard(GAME_ID, 'leaderboard-box');
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Сохранить рекорд';
+  }
+};
+
+
 </script>
 
 <script src="leaderboard.js"></script>
