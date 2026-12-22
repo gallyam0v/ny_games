@@ -32,6 +32,12 @@
 
 <canvas id="gameCanvas" width="450" height="650"></canvas>
 
+<!-- Кнопка в окне проигрыша (Game Over) -->
+<button id="save-score-btn">Сохранить рекорд</button>
+
+<!-- Блок, куда загрузится топ-15 -->
+<div id="leaderboard-box"></div>
+
 <script>
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
