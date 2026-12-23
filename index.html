@@ -180,6 +180,20 @@
         <p>Коллекция праздничных мини-игр с разными механиками</p>
     </header>
 
+
+<h2>Общий рейтинг игроков (сумма за все игры)</h2>
+
+<!-- Контейнер для общей таблицы -->
+<div id="global-leaderboard"></div>
+
+<script src="leaderboard.js"></script>
+<script>
+  // Загружаем общий топ по всем 20 играм
+  LeaderboardAPI.renderLeaderboard('global', 'global-leaderboard');
+</script>
+
+
+
     <div class="grid">
         <!-- Игра 1 -->
         <a href="NY_1_Ловец_подарков.html" class="card">
