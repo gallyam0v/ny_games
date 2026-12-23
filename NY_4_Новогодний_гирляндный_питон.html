@@ -47,7 +47,9 @@
 
     let score = 0;
     let highScore = 0;
-    let gameOver = false;
+	let gameOver = false;
+	let modalShown = false; // <-- добавили флаг
+
 
     let snake = new Array();
     let dx = 1;
@@ -153,6 +155,7 @@
         if (score > highScore) highScore = score;
         score = 0;
         gameOver = false;
+		modalShown = false; // <-- сбрасываем при новой игре
         initSnake();
         spawnFood();
     }
@@ -353,16 +356,20 @@
             ctx.fillStyle = '#aaaaaa';
             ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 55);
 
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-        }
+                // Вызываем окно строго один раз
+			if (!modalShown) {
+				modalShown = true;
+				// Открываем окно рекордов через 0.7 сек после проигрыша
+				setTimeout(() => {
+					if (typeof LeaderboardAPI !== 'undefined') {
+						const durationSec = (Date.now() - roundStartTime) / 1000;
+						LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+					} else {
+						alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+					}
+				}, 700);
+			}
+		}
     }
 
     // Запуск и игровой цикл (фиксированная скорость змейки + плавный снег)
