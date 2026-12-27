@@ -139,7 +139,7 @@ const LeaderboardAPI = (() => {
         list.forEach((item, index) => {
           const isMe = myNick && item.nickname.toLowerCase() === myNick.toLowerCase();
           const rowBg = isMe ? 'background: rgba(40, 167, 69, 0.25); font-weight: bold;' : '';
-          const medal = index === 0 ? '??' : index === 1 ? '??' : index === 2 ? '??' : `${index + 1}.`;
+          const medal = index === 0 ? '\uD83E\uDD47' : index === 1 ? '\uD83E\uDD48' : index === 2 ? '\uD83E\uDD49' : `${index + 1}.`;
 
           html += `
             <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); ${rowBg}">
