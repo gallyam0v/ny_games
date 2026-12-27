@@ -5,6 +5,10 @@ const LeaderboardAPI = (() => {
   const STORAGE_TOKEN_KEY = 'arcade_player_token';
   const STORAGE_NICK_KEY = 'arcade_player_nick';
 
+  // Переменные для защиты от дублирования окна в цикле draw()
+  let isModalDismissed = false;
+  let lastScore = -1;
+
   // Вспомогательная функция: модальное окно для ввода ника
   function askNicknameModal() {
     return new Promise((resolve) => {
@@ -45,7 +49,7 @@ const LeaderboardAPI = (() => {
     });
   }
 
-  // Защита от XSS-инъекций при выводе чужих ников
+  // Защита от XSS-инъекций при выводе чужих ников (исправлена опечатка с кавычкой)
   function escapeHTML(str) {
     return String(str).replace(/[&<>"']/g, (m) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -135,7 +139,7 @@ const LeaderboardAPI = (() => {
         list.forEach((item, index) => {
           const isMe = myNick && item.nickname.toLowerCase() === myNick.toLowerCase();
           const rowBg = isMe ? 'background: rgba(40, 167, 69, 0.25); font-weight: bold;' : '';
-          const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+          const medal = index === 0 ? '??' : index === 1 ? '??' : index === 2 ? '??' : `${index + 1}.`;
 
           html += `
             <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); ${rowBg}">
@@ -157,7 +161,18 @@ const LeaderboardAPI = (() => {
 
     // Показать готовое всплывающее окно рекордов поверх Canvas/игры
     showGameOverModal(gameId, score, durationSec = 0) {
-      // Защита от повторного открытия, если вызвано в цикле
+      const currentScore = Math.floor(score);
+
+      // Если окно уже закрыли в этом раунде, игнорируем повторные вызовы из draw()
+      if (isModalDismissed && currentScore === lastScore) return;
+
+      // Если счёт изменился (начался новый раунд), снимаем блокировку
+      if (currentScore !== lastScore) {
+        isModalDismissed = false;
+        lastScore = currentScore;
+      }
+
+      // Защита от повторного открытия, пока окно уже висит на экране
       if (document.getElementById('lb-gameover-modal')) return;
 
       const modal = document.createElement('div');
@@ -171,7 +186,7 @@ const LeaderboardAPI = (() => {
       modal.innerHTML = `
         <div style="background: #1e1e24; padding: 20px; border-radius: 14px; width: 90%; max-width: 360px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,0.6);">
           <h2 style="margin: 0 0 5px; text-align: center;">Игра окончена</h2>
-          <div style="text-align: center; font-size: 18px; color: #ffd700; margin-bottom: 15px;">Ваш счёт: <b>${Math.floor(score)}</b></div>
+          <div style="text-align: center; font-size: 18px; color: #ffd700; margin-bottom: 15px;">Ваш счёт: <b>${currentScore}</b></div>
           
           <button id="lb-modal-save" style="width: 100%; padding: 12px; border: none; border-radius: 8px; background: #28a745; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 15px;">
             Сохранить рекорд
@@ -212,7 +227,10 @@ const LeaderboardAPI = (() => {
       };
 
       // Кнопка «Закрыть»
-      modal.querySelector('#lb-modal-close').onclick = () => modal.remove();
+      modal.querySelector('#lb-modal-close').onclick = () => {
+        isModalDismissed = true;
+        modal.remove();
+      };
     }
   };
 })();
