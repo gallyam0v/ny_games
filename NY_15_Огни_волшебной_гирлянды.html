@@ -33,7 +33,14 @@
 
 <canvas id="gameCanvas" width="460" height="540"></canvas>
 
+<script src="leaderboard.js"></script>
+
+
 <script>
+
+  const GAME_ID = 'game_15'; // Меняйте только это название в каждой из 20 игр
+  let roundStartTime = Date.now();
+
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -94,6 +101,7 @@
     }
 
     function startNewGame() {
+        roundStartTime = Date.now();
         sequence = new Array();
         score = 0;
         nextRound();
@@ -279,6 +287,18 @@
             ctx.fillStyle = '#ffffff';
             ctx.font = '20px Arial';
             ctx.fillText(`Пройдено раундов: ${score}`, canvas.width / 2, 285);
+
+
+            // Открываем окно рекордов через 0.7 сек после проигрыша
+            setTimeout(() => {
+                if (typeof LeaderboardAPI !== 'undefined') {
+                    const durationSec = (Date.now() - roundStartTime) / 1000;
+                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+                } else {
+                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+                }
+            }, 700);
+
         }
     }
 
