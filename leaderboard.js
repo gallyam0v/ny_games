@@ -43,6 +43,7 @@ const LeaderboardAPI = (() => {
       overlay.querySelector('#lb-ok-btn').onclick = () => close(input.value.trim());
       overlay.querySelector('#lb-cancel-btn').onclick = () => close(null);
       input.onkeydown = (e) => {
+        e.stopPropagation();// не пускает нажатие клавиш (включая пробел) в игру
         if (e.key === 'Enter') close(input.value.trim());
         if (e.key === 'Escape') close(null);
       };
