@@ -40,6 +40,16 @@ const LeaderboardAPI = (() => {
         resolve(val);
       };
 
+      const submit = () => {
+        const val = input.value.trim();
+        if (val.length < 2) {
+          input.style.borderColor = '#ff5555';
+          input.focus();
+          return;
+        }
+        close(val);
+      };
+
       overlay.querySelector('#lb-ok-btn').onclick = () => close(input.value.trim());
       overlay.querySelector('#lb-cancel-btn').onclick = () => close(null);
       input.onkeydown = (e) => {
