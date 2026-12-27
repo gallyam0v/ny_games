@@ -346,6 +346,17 @@
                     continue;
                 } else {
                     gameOver = true;
+
+           // Открываем окно рекордов через 0.7 сек после проигрыша
+            setTimeout(() => {
+                if (typeof LeaderboardAPI !== 'undefined') {
+                    const durationSec = (Date.now() - roundStartTime) / 1000;
+                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+                } else {
+                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+                }
+            }, 700);
+
                 }
             }
 
@@ -405,18 +416,6 @@
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
             ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 50);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
         }
     }
 
