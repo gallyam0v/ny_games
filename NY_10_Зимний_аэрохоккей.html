@@ -399,7 +399,7 @@
             setTimeout(() => {
                 if (typeof LeaderboardAPI !== 'undefined') {
                     const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+                    LeaderboardAPI.showGameOverModal(GAME_ID, playerScore, durationSec);
                 } else {
                     alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
                 }
