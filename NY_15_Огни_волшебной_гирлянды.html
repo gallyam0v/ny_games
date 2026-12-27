@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -92,7 +92,7 @@
     }
 
     function flashBulb(id, duration) {
-        const b = bulbs.at(id);
+        const b = bulbs[id];
         b.lit = true;
         playTone(b.freq, duration / 1000);
         setTimeout(() => {
@@ -120,7 +120,7 @@
         for (let i = 0; i < sequence.length; i++) {
             setTimeout(() => {
                 if (state !== 'showing') return;
-                flashBulb(sequence.at(i), stepDelay * 0.75);
+                flashBulb(sequence[i], stepDelay * 0.75);
             }, 500 + i * stepDelay);
         }
 
@@ -144,11 +144,11 @@
         const my = (clientY - rect.top) * (canvas.height / rect.height);
 
         for (let i = 0; i < bulbs.length; i++) {
-            let b = bulbs.at(i);
-            if (Math.hypot(mx - b.x, my - b.y) <= b.r) {
-                flashBulb(b.id, 320);
+			let b = bulbs[i];
+			if (Math.hypot(mx - b.x, my - b.y) <= b.r) {
+				flashBulb(b.id, 320);
 
-                if (b.id === sequence.at(playerIndex)) {
+				if (b.id === sequence[playerIndex]) {
                     playerIndex++;
                     if (playerIndex >= sequence.length) {
                         score++;
@@ -161,6 +161,14 @@
                     playTone(130.81, 0.6); // Низкий звук ошибки
                     state = 'gameover';
                     statusText = 'Ошибка! Кликните для рестарта';
+
+                    // Вызываем окно рекордов ОДИН РАЗ в момент ошибки
+                    setTimeout(() => {
+                        if (typeof LeaderboardAPI !== 'undefined') {
+                            const durationSec = (Date.now() - roundStartTime) / 1000;
+                            LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+                        }
+                    }, 700);
                 }
                 break;
             }
@@ -232,7 +240,7 @@
 
     function update() {
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             s.y += s.speed;
             if (s.y > canvas.height) {
                 s.y = 0;
@@ -247,7 +255,7 @@
         // Снег на фоне
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -266,7 +274,7 @@
         // Провода и 4 ёлочных шара
         drawGarlandWires();
         for (let i = 0; i < bulbs.length; i++) {
-            drawBulb(bulbs.at(i));
+            drawBulb(bulbs[i]);
         }
 
         // Статусная строка внизу
@@ -287,18 +295,6 @@
             ctx.fillStyle = '#ffffff';
             ctx.font = '20px Arial';
             ctx.fillText(`Пройдено раундов: ${score}`, canvas.width / 2, 285);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
         }
     }
 
