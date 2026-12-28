@@ -7,16 +7,19 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #140b24;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(135deg, #1d1035, #2e1854);
@@ -24,8 +27,108 @@
             border-radius: 12px;
             box-shadow: 0 0 25px rgba(247, 37, 133, 0.3);
             cursor: pointer;
+            aspect-ratio: 460 / 540;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #2e1854;
+            border: 2px solid #f72585;
+            color: #ffccd5;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #f72585;
+            color: #fff;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #2e1854;
+            border: 2px solid #f72585;
+            color: #ffccd5;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #f72585;
+            color: #fff;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(29, 16, 53, 0.96);
+            border: 2px solid #f72585;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #f72585;
+        }
+        .refresh-btn {
+            background: rgba(247, 37, 133, 0.25);
+            border: 1px solid #f72585;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #f72585;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -33,13 +136,28 @@
 
 <canvas id="gameCanvas" width="460" height="540"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
 
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 <script>
-
-  const GAME_ID = 'game_11'; // Меняйте только это название в каждой из 20 игр
-  let roundStartTime = Date.now();
+    const GAME_ID = 'game_11';
+    let roundStartTime = Date.now();
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -54,10 +172,25 @@
     let gameOver = false;
     let selected = null;
     let isBusy = false;
+    let shuffleBannerTimer = 0;
 
-    const types = new Array('red_ball', 'gold_star', 'green_tree', 'blue_flake', 'purple_gift');
-    let grid = new Array();
-    let snow = new Array();
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
+    const types = ['red_ball', 'gold_star', 'green_tree', 'blue_flake', 'purple_gift'];
+    let grid = [];
+    let snow = [];
 
     for (let i = 0; i < 40; i++) {
         snow.push({
@@ -69,26 +202,23 @@
     }
 
     function randomType() {
-        return types.at(Math.floor(Math.random() * types.length));
+        return types[Math.floor(Math.random() * types.length)];
     }
 
     function getCell(r, c) {
-        return grid.at(r * cols + c);
+        return grid[r * cols + c];
     }
 
     function setCell(r, c, val) {
-        grid.splice(r * cols + c, 1, val);
+        grid[r * cols + c] = val;
     }
 
     function initGrid() {
-
         roundStartTime = Date.now();
-
-        grid = new Array();
+        grid = [];
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
                 let t = randomType();
-                // Избегаем готовых троек при старте
                 while (
                     (c >= 2 && getCell(r, c - 1) === t && getCell(r, c - 2) === t) ||
                     (r >= 2 && getCell(r - 1, c) === t && getCell(r - 2, c) === t)
@@ -98,44 +228,86 @@
                 grid.push(t);
             }
         }
+        if (!hasPossibleMoves()) {
+            initGrid();
+        }
+    }
+
+    function restartGame() {
+        score = 0;
+        movesLeft = 25;
+        gameOver = false;
+        selected = null;
+        isBusy = false;
+        shuffleBannerTimer = 0;
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
+
+        initGrid();
     }
 
     function findMatches() {
-        let matched = new Array();
+        let matched = [];
         for (let i = 0; i < rows * cols; i++) matched.push(false);
 
-        // Проверка по горизонтали
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols - 2; c++) {
                 let t = getCell(r, c);
                 if (t && t === getCell(r, c + 1) && t === getCell(r, c + 2)) {
-                    matched.splice(r * cols + c, 1, true);
-                    matched.splice(r * cols + c + 1, 1, true);
-                    matched.splice(r * cols + c + 2, 1, true);
+                    matched[r * cols + c] = true;
+                    matched[r * cols + c + 1] = true;
+                    matched[r * cols + c + 2] = true;
                 }
             }
         }
 
-        // Проверка по вертикали
         for (let c = 0; c < cols; c++) {
             for (let r = 0; r < rows - 2; r++) {
                 let t = getCell(r, c);
                 if (t && t === getCell(r + 1, c) && t === getCell(r + 2, c)) {
-                    matched.splice(r * cols + c, 1, true);
-                    matched.splice((r + 1) * cols + c, 1, true);
-                    matched.splice((r + 2) * cols + c, 1, true);
+                    matched[r * cols + c] = true;
+                    matched[(r + 1) * cols + c] = true;
+                    matched[(r + 2) * cols + c] = true;
                 }
             }
         }
         return matched;
     }
 
+    function hasPossibleMoves() {
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const t1 = getCell(r, c);
+                if (c + 1 < cols) {
+                    const t2 = getCell(r, c + 1);
+                    setCell(r, c, t2);
+                    setCell(r, c + 1, t1);
+                    const m = findMatches();
+                    setCell(r, c, t1);
+                    setCell(r, c + 1, t2);
+                    if (m.indexOf(true) !== -1) return true;
+                }
+                if (r + 1 < rows) {
+                    const t2 = getCell(r + 1, c);
+                    setCell(r, c, t2);
+                    setCell(r + 1, c, t1);
+                    const m = findMatches();
+                    setCell(r, c, t1);
+                    setCell(r + 1, c, t2);
+                    if (m.indexOf(true) !== -1) return true;
+                }
+            }
+        }
+        return false;
+    }
     function resolveMatches() {
         const matched = findMatches();
         let count = 0;
         for (let i = 0; i < matched.length; i++) {
-            if (matched.at(i)) {
-                grid.splice(i, 1, null);
+            if (matched[i]) {
+                grid[i] = null;
                 count++;
             }
         }
@@ -153,6 +325,30 @@
             isBusy = false;
             if (movesLeft <= 0) {
                 gameOver = true;
+                setTimeout(() => {
+                    if (typeof LeaderboardAPI !== 'undefined') {
+                        const durationSec = (Date.now() - roundStartTime) / 1000;
+                        LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+                    } else {
+                        alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+                    }
+                }, 700);
+            } else if (!hasPossibleMoves()) {
+                shuffleBannerTimer = 85;
+                do {
+                    for (let r = 0; r < rows; r++) {
+                        for (let c = 0; c < cols; c++) {
+                            let t = randomType();
+                            while (
+                                (c >= 2 && getCell(r, c - 1) === t && getCell(r, c - 2) === t) ||
+                                (r >= 2 && getCell(r - 1, c) === t && getCell(r - 2, c) === t)
+                            ) {
+                                t = randomType();
+                            }
+                            setCell(r, c, t);
+                        }
+                    }
+                } while (!hasPossibleMoves());
             }
         }
     }
@@ -174,74 +370,113 @@
         }
     }
 
-    function handleClick(clientX, clientY) {
-        if (gameOver) {
-            score = 0;
-            movesLeft = 25;
-            gameOver = false;
+    function trySwap(r1, c1, r2, c2) {
+        if (r2 < 0 || r2 >= rows || c2 < 0 || c2 >= cols) return;
+        const t1 = getCell(r1, c1);
+        const t2 = getCell(r2, c2);
+        setCell(r1, c1, t2);
+        setCell(r2, c2, t1);
+
+        const matches = findMatches();
+        if (matches.indexOf(true) !== -1) {
+            movesLeft--;
             selected = null;
-            initGrid();
+            resolveMatches();
+        } else {
+            isBusy = true;
+            setTimeout(() => {
+                setCell(r1, c1, t1);
+                setCell(r2, c2, t2);
+                selected = null;
+                isBusy = false;
+            }, 220);
+        }
+    }
+
+    let dragStartCell = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    function getCellFromClient(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (clientX - rect.left) * (canvas.width / rect.width);
+        const my = (clientY - rect.top) * (canvas.height / rect.height);
+        const c = Math.floor((mx - offsetX) / cellSize);
+        const r = Math.floor((my - offsetY) / cellSize);
+        if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
+        return { r: r, c: c };
+    }
+
+    function onPointerDown(clientX, clientY) {
+        if (gameOver) {
+            restartGame();
             return;
         }
         if (isBusy) return;
 
-        const rect = canvas.getBoundingClientRect();
-        const mx = (clientX - rect.left) * (canvas.width / rect.width);
-        const my = (clientY - rect.top) * (canvas.height / rect.height);
-
-        const c = Math.floor((mx - offsetX) / cellSize);
-        const r = Math.floor((my - offsetY) / cellSize);
-
-        if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+        dragStartX = clientX;
+        dragStartY = clientY;
+        dragStartCell = getCellFromClient(clientX, clientY);
+        if (!dragStartCell) return;
 
         if (!selected) {
-            selected = { r: r, c: c };
+            selected = dragStartCell;
         } else {
-            const dist = Math.abs(selected.r - r) + Math.abs(selected.c - c);
+            const dist = Math.abs(selected.r - dragStartCell.r) + Math.abs(selected.c - dragStartCell.c);
             if (dist === 1) {
-                // Меняем местами соседние элементы
-                const t1 = getCell(selected.r, selected.c);
-                const t2 = getCell(r, c);
-                setCell(selected.r, selected.c, t2);
-                setCell(r, c, t1);
-
-                const matches = findMatches();
-                let hasMatch = false;
-                for (let i = 0; i < matches.length; i++) {
-                    if (matches.at(i)) hasMatch = true;
-                }
-
-                if (hasMatch) {
-                    movesLeft--;
-                    selected = null;
-                    resolveMatches();
-                } else {
-                    // Возвращаем обратно, если комбинация не сложилась
-                    isBusy = true;
-                    setTimeout(() => {
-                        setCell(selected.r, selected.c, t1);
-                        setCell(r, c, t2);
-                        selected = null;
-                        isBusy = false;
-                    }, 220);
-                }
+                trySwap(selected.r, selected.c, dragStartCell.r, dragStartCell.c);
+                dragStartCell = null;
             } else {
-                selected = { r: r, c: c };
+                selected = dragStartCell;
             }
         }
     }
 
-    canvas.addEventListener('mousedown', (e) => handleClick(e.clientX, e.clientY));
+    function onPointerMove(clientX, clientY) {
+        if (!dragStartCell || isBusy || gameOver) return;
+        const dx = clientX - dragStartX;
+        const dy = clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 22) {
+            let targetR = dragStartCell.r;
+            let targetC = dragStartCell.c;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                targetC += dx > 0 ? 1 : -1;
+            } else {
+                targetR += dy > 0 ? 1 : -1;
+            }
+            const startR = dragStartCell.r;
+            const startC = dragStartCell.c;
+            dragStartCell = null;
+            trySwap(startR, startC, targetR, targetC);
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space' && gameOver) {
+            e.preventDefault();
+            restartGame();
+        }
+    });
+
+    canvas.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+    canvas.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', () => { dragStartCell = null; });
+
     canvas.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        handleClick(e.touches.item(0).clientX, e.touches.item(0).clientY);
+        onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => { dragStartCell = null; });
     // --- ВЕКТОРНАЯ ОТРИСОВКА ---
 
     function drawGem(type, cx, cy) {
         ctx.save();
         if (type === 'red_ball') {
-            // Красный ёлочный шар
             ctx.fillStyle = '#e63946';
             ctx.beginPath();
             ctx.arc(cx, cy + 2, 18, 0, Math.PI * 2);
@@ -255,7 +490,6 @@
             ctx.arc(cx - 6, cy - 4, 5, 0, Math.PI * 2);
             ctx.fill();
         } else if (type === 'gold_star') {
-            // Золотая звезда
             ctx.fillStyle = '#ffbe0b';
             ctx.beginPath();
             for (let i = 0; i < 5; i++) {
@@ -272,7 +506,6 @@
             ctx.closePath();
             ctx.fill();
         } else if (type === 'green_tree') {
-            // Зелёная ёлочка
             ctx.fillStyle = '#5c4033';
             ctx.fillRect(cx - 4, cy + 14, 8, 7);
 
@@ -284,7 +517,6 @@
             ctx.closePath();
             ctx.fill();
         } else if (type === 'blue_flake') {
-            // Голубая снежинка
             ctx.strokeStyle = '#4cc9f0';
             ctx.lineWidth = 3.5;
             ctx.lineCap = 'round';
@@ -296,11 +528,8 @@
                 ctx.stroke();
             }
         } else if (type === 'purple_gift') {
-            // Фиолетовый подарок
             ctx.fillStyle = '#9b5de5';
-            ctx.beginPath();
-            ctx.roundRect(cx - 16, cy - 15, 32, 30, 4);
-            ctx.fill();
+            ctx.fillRect(cx - 16, cy - 15, 32, 30);
 
             ctx.fillStyle = '#f15bb5';
             ctx.fillRect(cx - 3, cy - 15, 6, 30);
@@ -311,10 +540,12 @@
 
     // --- ЦИКЛ ОТРИСОВКИ ---
 
-    function update() {
+    function update(dt) {
+        if (shuffleBannerTimer > 0) shuffleBannerTimer -= dt;
+
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed;
+            let s = snow[i];
+            s.y += s.speed * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
@@ -328,7 +559,7 @@
         // Снег на фоне
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -346,9 +577,7 @@
 
         // Подложка игрового поля
         ctx.fillStyle = 'rgba(15, 10, 30, 0.65)';
-        ctx.beginPath();
-        ctx.roundRect(offsetX - 8, offsetY - 8, cols * cellSize + 16, rows * cellSize + 16, 12);
-        ctx.fill();
+        ctx.fillRect(offsetX - 8, offsetY - 8, cols * cellSize + 16, rows * cellSize + 16);
 
         // Отрисовка сетки и самоцветов
         for (let r = 0; r < rows; r++) {
@@ -356,15 +585,12 @@
                 let x = offsetX + c * cellSize;
                 let y = offsetY + r * cellSize;
 
-                // Рамка выделенной клетки
                 if (selected && selected.r === r && selected.c === c) {
                     ctx.fillStyle = 'rgba(247, 37, 133, 0.35)';
                     ctx.strokeStyle = '#f72585';
                     ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.roundRect(x + 2, y + 2, cellSize - 4, cellSize - 4, 8);
-                    ctx.fill();
-                    ctx.stroke();
+                    ctx.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                    ctx.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
                 }
 
                 let gem = getCell(r, c);
@@ -372,6 +598,24 @@
                     drawGem(gem, x + cellSize / 2, y + cellSize / 2);
                 }
             }
+        }
+
+        // Уведомление при автоперемешивании поля
+        if (shuffleBannerTimer > 0 && !gameOver) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, shuffleBannerTimer / 20);
+            ctx.fillStyle = 'rgba(20, 11, 36, 0.92)';
+            ctx.fillRect(45, canvas.height / 2 - 28, canvas.width - 90, 56);
+
+            ctx.strokeStyle = '#ffbe0b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(45, canvas.height / 2 - 28, canvas.width - 90, 56);
+
+            ctx.fillStyle = '#ffbe0b';
+            ctx.font = 'bold 18px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Нет ходов! Перемешиваем...', canvas.width / 2, canvas.height / 2 + 6);
+            ctx.restore();
         }
 
         // Экран конца игры
@@ -390,31 +634,24 @@
 
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
-            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
+            ctx.fillText('Кликните или нажмите Пробел, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
         }
     }
 
     initGrid();
 
-    function loop() {
-        update();
+    let lastFrameTime = performance.now();
+
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+
+        update(dt);
         draw();
         requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
 </script>
 
 </body>

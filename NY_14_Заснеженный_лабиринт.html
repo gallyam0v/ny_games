@@ -7,24 +7,128 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #08121e;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(135deg, #0f2035, #1b3656);
             border: 3px solid #38bdf8;
             border-radius: 12px;
             box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+            aspect-ratio: 510 / 570;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #1b3656;
+            border: 2px solid #38bdf8;
+            color: #bae6fd;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #38bdf8;
+            color: #08121e;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #1b3656;
+            border: 2px solid #38bdf8;
+            color: #bae6fd;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #38bdf8;
+            color: #08121e;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(15, 32, 53, 0.96);
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #38bdf8;
+        }
+        .refresh-btn {
+            background: rgba(56, 189, 248, 0.2);
+            border: 1px solid #38bdf8;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #38bdf8;
+            color: #08121e;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -32,13 +136,28 @@
 
 <canvas id="gameCanvas" width="510" height="570"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
 
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 <script>
-
-  const GAME_ID = 'game_14'; // Меняйте только это название в каждой из 20 игр
-  let roundStartTime = Date.now();
+    const GAME_ID = 'game_14';
+    let roundStartTime = Date.now();
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -55,10 +174,24 @@
     let gameOver = false;
     let lastTime = 0;
 
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
     // Клетки лабиринта: 1 = ледяная стена, 0 = проход
-    let maze = new Array();
-    let bonuses = new Array();
-    let snow = new Array();
+    let maze = [];
+    let bonuses = [];
+    let snow = [];
 
     const player = { c: 1, r: 1 };
     const exit = { c: cols - 2, r: rows - 2 };
@@ -69,47 +202,42 @@
             x: Math.random() * canvas.width,
             y: Math.random() * canvas.height,
             r: Math.random() * 2 + 1,
-            speed: Math.random() * 0.7 + 0.3
+            speed: Math.random() * 42 + 18 // пикселей в секунду
         });
     }
 
     function getMazeCell(r, c) {
-        return maze.at(r * cols + c);
+        return maze[r * cols + c];
     }
 
     function setMazeCell(r, c, val) {
-        maze.splice(r * cols + c, 1, val);
+        maze[r * cols + c] = val;
     }
 
-    // Генерация случайного лабиринта (алгоритм поиска в глубину)
     function generateMaze() {
-
-        roundStartTime = Date.now();
-
-        maze = new Array();
+        maze = [];
         for (let i = 0; i < rows * cols; i++) {
             maze.push(1);
         }
 
         function carve(r, c) {
             setMazeCell(r, c, 0);
-            const dirs = new Array(
+            const dirs = [
                 { dr: -2, dc: 0 },
                 { dr: 2, dc: 0 },
                 { dr: 0, dc: -2 },
                 { dr: 0, dc: 2 }
-            );
+            ];
 
-            // Перемешиваем направления
             for (let i = dirs.length - 1; i > 0; i--) {
                 let j = Math.floor(Math.random() * (i + 1));
-                let tmp = dirs.at(i);
-                dirs.splice(i, 1, dirs.at(j));
-                dirs.splice(j, 1, tmp);
+                let tmp = dirs[i];
+                dirs[i] = dirs[j];
+                dirs[j] = tmp;
             }
 
             for (let i = 0; i < dirs.length; i++) {
-                let d = dirs.at(i);
+                let d = dirs[i];
                 let nr = r + d.dr;
                 let nc = c + d.dc;
 
@@ -126,20 +254,30 @@
         exit.c = cols - 2;
         exit.r = rows - 2;
 
-        // Расставляем 5 бонусных снежинок в свободных проходах
-        bonuses = new Array();
-        let placed = 0;
-        while (placed < 5) {
-            let br = Math.floor(Math.random() * (rows - 2)) + 1;
-            let bc = Math.floor(Math.random() * (cols - 2)) + 1;
-            if (
-                getMazeCell(br, bc) === 0 &&
-                !(br === player.r && bc === player.c) &&
-                !(br === exit.r && bc === exit.c)
-            ) {
-                bonuses.push({ r: br, c: bc, collected: false });
-                placed++;
+        // Собираем все свободные проходы для безопасной расстановки 5 бонусов
+        let freeCells = [];
+        for (let r = 1; r < rows - 1; r++) {
+            for (let c = 1; c < cols - 1; c++) {
+                if (
+                    getMazeCell(r, c) === 0 &&
+                    !(r === player.r && c === player.c) &&
+                    !(r === exit.r && c === exit.c)
+                ) {
+                    freeCells.push({ r: r, c: c });
+                }
             }
+        }
+        for (let i = freeCells.length - 1; i > 0; i--) {
+            let j = Math.floor(Math.random() * (i + 1));
+            let tmp = freeCells[i];
+            freeCells[i] = freeCells[j];
+            freeCells[j] = tmp;
+        }
+
+        bonuses = [];
+        const bonusCount = Math.min(5, freeCells.length);
+        for (let i = 0; i < bonusCount; i++) {
+            bonuses.push({ r: freeCells[i].r, c: freeCells[i].c, collected: false });
         }
     }
 
@@ -152,9 +290,8 @@
             player.c = nc;
             player.r = nr;
 
-            // Проверка сбора бонусов
             for (let i = 0; i < bonuses.length; i++) {
-                let b = bonuses.at(i);
+                let b = bonuses[i];
                 if (!b.collected && b.r === player.r && b.c === player.c) {
                     b.collected = true;
                     score += 20;
@@ -162,7 +299,6 @@
                 }
             }
 
-            // Проверка достижения выхода (подарка)
             if (player.c === exit.c && player.r === exit.r) {
                 score += 100 + Math.floor(timeLeft) * 2;
                 level++;
@@ -172,8 +308,24 @@
         }
     }
 
+    function restartGame() {
+        roundStartTime = Date.now();
+        level = 1;
+        score = 0;
+        timeLeft = 45;
+        gameOver = false;
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
+
+        generateMaze();
+    }
+
     window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
         if (gameOver && e.code === 'Space') {
+            e.preventDefault();
             restartGame();
             return;
         }
@@ -183,7 +335,7 @@
         else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); movePlayer(1, 0); }
     });
 
-    // Управление свайпами на экране
+    // Управление свайпами и тапами по направлению
     let touchStartX = 0;
     let touchStartY = 0;
     canvas.addEventListener('touchstart', (e) => {
@@ -192,35 +344,43 @@
             restartGame();
             return;
         }
-        touchStartX = e.touches.item(0).clientX;
-        touchStartY = e.touches.item(0).clientY;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
     }, { passive: false });
 
     canvas.addEventListener('touchend', (e) => {
-        let diffX = e.changedTouches.item(0).clientX - touchStartX;
-        let diffY = e.changedTouches.item(0).clientY - touchStartY;
-        if (Math.abs(diffX) > Math.abs(diffY)) {
-            if (diffX > 15) movePlayer(1, 0);
-            else if (diffX < -15) movePlayer(-1, 0);
+        if (gameOver) return;
+        const touchEndX = e.changedTouches[0].clientX;
+        const touchEndY = e.changedTouches[0].clientY;
+        let diffX = touchEndX - touchStartX;
+        let diffY = touchEndY - touchStartY;
+
+        if (Math.hypot(diffX, diffY) > 15) {
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                movePlayer(diffX > 0 ? 1 : -1, 0);
+            } else {
+                movePlayer(0, diffY > 0 ? 1 : -1);
+            }
         } else {
-            if (diffY > 15) movePlayer(0, 1);
-            else if (diffY < -15) movePlayer(0, -1);
+            // Короткий тап: шаг в сторону нажатия относительно игрока
+            const rect = canvas.getBoundingClientRect();
+            const tapX = (touchEndX - rect.left) * (canvas.width / rect.width);
+            const tapY = (touchEndY - rect.top) * (canvas.height / rect.height);
+            const px = offsetX + player.c * cellSize + cellSize / 2;
+            const py = offsetY + player.r * cellSize + cellSize / 2;
+            const dx = tapX - px;
+            const dy = tapY - py;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                movePlayer(dx > 0 ? 1 : -1, 0);
+            } else {
+                movePlayer(0, dy > 0 ? 1 : -1);
+            }
         }
     });
 
     canvas.addEventListener('mousedown', () => {
         if (gameOver) restartGame();
     });
-
-    function restartGame() {
-        level = 1;
-        score = 0;
-        timeLeft = 45;
-        gameOver = false;
-        generateMaze();
-        lastTime = performance.now();
-        requestAnimationFrame(loop);
-    }
     // --- ВЕКТОРНАЯ ОТРИСОВКА ---
 
     function drawMaze() {
@@ -232,9 +392,7 @@
                 if (getMazeCell(r, c) === 1) {
                     // Ледяная стена
                     ctx.fillStyle = '#38bdf8';
-                    ctx.beginPath();
-                    ctx.roundRect(x + 1, y + 1, cellSize - 2, cellSize - 2, 5);
-                    ctx.fill();
+                    ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
 
                     // Блик на льду
                     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
@@ -272,24 +430,18 @@
         const cy = offsetY + exit.r * cellSize + cellSize / 2;
 
         ctx.save();
-        // Свечение вокруг подарка
         ctx.shadowColor = '#ffd166';
         ctx.shadowBlur = 12;
 
-        // Коробка подарка
         ctx.fillStyle = '#e63946';
-        ctx.beginPath();
-        ctx.roundRect(cx - 10, cy - 8, 20, 18, 3);
-        ctx.fill();
+        ctx.fillRect(cx - 10, cy - 8, 20, 18);
 
         ctx.shadowBlur = 0;
 
-        // Золотая лента
         ctx.fillStyle = '#ffd166';
         ctx.fillRect(cx - 2, cy - 8, 4, 18);
         ctx.fillRect(cx - 10, cy - 1, 20, 4);
 
-        // Бантик
         ctx.beginPath();
         ctx.arc(cx - 3, cy - 10, 3, 0, Math.PI * 2);
         ctx.arc(cx + 3, cy - 10, 3, 0, Math.PI * 2);
@@ -302,20 +454,17 @@
         const cy = offsetY + player.r * cellSize + cellSize / 2;
 
         ctx.save();
-        // Лицо эльфа
         ctx.fillStyle = '#ffcdb2';
         ctx.beginPath();
         ctx.arc(cx, cy + 2, 8, 0, Math.PI * 2);
         ctx.fill();
 
-        // Глаза
         ctx.fillStyle = '#1d3557';
         ctx.beginPath();
         ctx.arc(cx - 3, cy + 1, 1.5, 0, Math.PI * 2);
         ctx.arc(cx + 3, cy + 1, 1.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Зелёный колпак
         ctx.fillStyle = '#06d6a0';
         ctx.beginPath();
         ctx.moveTo(cx - 8, cy - 3);
@@ -324,7 +473,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Жёлтый помпон
         ctx.fillStyle = '#ffd166';
         ctx.beginPath();
         ctx.arc(cx, cy - 15, 2.5, 0, Math.PI * 2);
@@ -334,11 +482,25 @@
 
     // --- ЛОГИКА И ОТРИСОВКА ---
 
+    function triggerGameOver() {
+        if (gameOver) return;
+        gameOver = true;
+
+        setTimeout(() => {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
     function update(dt) {
         // Фоновый снег
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed;
+            let s = snow[i];
+            s.y += s.speed * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
@@ -350,7 +512,7 @@
         timeLeft -= dt;
         if (timeLeft <= 0) {
             timeLeft = 0;
-            gameOver = true;
+            triggerGameOver();
         }
     }
 
@@ -360,7 +522,7 @@
         // Снег
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -379,7 +541,7 @@
         // Лабиринт, бонусы, выход и игрок
         drawMaze();
         for (let i = 0; i < bonuses.length; i++) {
-            drawBonus(bonuses.at(i));
+            drawBonus(bonuses[i]);
         }
         drawExit();
         drawPlayer();
@@ -402,18 +564,6 @@
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
             ctx.fillText('Нажмите Пробел или кликните для новой игры', canvas.width / 2, canvas.height / 2 + 75);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
         }
     }
 
@@ -421,7 +571,7 @@
 
     function loop(timestamp) {
         if (!lastTime) lastTime = timestamp;
-        const dt = (timestamp - lastTime) / 1000;
+        const dt = Math.min(0.1, (timestamp - lastTime) / 1000);
         lastTime = timestamp;
 
         update(dt);

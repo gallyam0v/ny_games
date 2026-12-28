@@ -166,6 +166,90 @@
             z-index: 3;
             text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
         }
+        /* Блок общего рейтинга в стиле карточек портала */
+        .global-lb-card {
+            background: rgba(20, 35, 60, 0.82);
+            border: 2px solid rgba(255, 209, 102, 0.45);
+            border-radius: 16px;
+            padding: 18px 22px;
+            margin-bottom: 34px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 20px rgba(255, 209, 102, 0.12);
+            backdrop-filter: blur(6px);
+        }
+        .global-lb-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .global-lb-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .global-lb-badge {
+            background: linear-gradient(135deg, #ffd166, #f59e0b);
+            color: #09111e;
+            font-weight: 800;
+            font-size: 0.85rem;
+            padding: 5px 12px;
+            border-radius: 20px;
+            box-shadow: 0 2px 8px rgba(255, 209, 102, 0.35);
+        }
+        .global-lb-title {
+            font-size: 1.25rem;
+            color: #ffd166;
+            margin: 0;
+        }
+        .global-lb-subtitle {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        .global-lb-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .lb-btn {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 209, 102, 0.45);
+            color: #ffd166;
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, transform 0.15s;
+        }
+        .lb-btn:hover {
+            background: #ffd166;
+            color: #09111e;
+        }
+        .global-lb-body {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            max-height: 245px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .global-lb-body.collapsed {
+            display: none;
+        }
+        /* Аккуратный скроллбар внутри таблицы */
+        .global-lb-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        .global-lb-body::-webkit-scrollbar-thumb {
+            background: rgba(255, 209, 102, 0.4);
+            border-radius: 3px;
+        }
+        @media (max-width: 580px) {
+            header h1 { font-size: 1.8rem; }
+            .global-lb-card { padding: 14px 16px; }
+            .global-lb-title { font-size: 1.05rem; }
+        }
 
     </style>
 
@@ -181,16 +265,45 @@
     </header>
 
 
-<h2>Общий рейтинг игроков (сумма за все игры)</h2>
+    <!-- Гармоничный блок общего рейтинга -->
+    <section class="global-lb-card">
+        <div class="global-lb-header">
+            <div class="global-lb-title-wrap">
+                <span class="global-lb-badge">🏆 ТОП ИГРОКОВ</span>
+                <div>
+                    <h2 class="global-lb-title">Общий зачёт портала</h2>
+                    <div class="global-lb-subtitle">Сумма очков за все новогодние игры</div>
+                </div>
+            </div>
+            <div class="global-lb-actions">
+                <button class="lb-btn" onclick="refreshGlobalLb()" title="Обновить список">↻ Обновить</button>
+                <button class="lb-btn" id="toggleGlobalLbBtn" onclick="toggleGlobalLb()">Свернуть ▲</button>
+            </div>
+        </div>
 
-<!-- Контейнер для общей таблицы -->
-<div id="global-leaderboard"></div>
+        <div class="global-lb-body" id="globalLbBody">
+            <div id="global-leaderboard"></div>
+        </div>
+    </section>
 
-<script src="leaderboard.js"></script>
-<script>
-  // Загружаем общий топ по всем 20 играм
-  LeaderboardAPI.renderLeaderboard('global', 'global-leaderboard');
-</script>
+    <script src="leaderboard.js" charset="UTF-8"></script>
+    <script>
+        function refreshGlobalLb() {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                LeaderboardAPI.renderLeaderboard('global', 'global-leaderboard');
+            }
+        }
+
+        function toggleGlobalLb() {
+            const body = document.getElementById('globalLbBody');
+            const btn = document.getElementById('toggleGlobalLbBtn');
+            const isCollapsed = body.classList.toggle('collapsed');
+            btn.textContent = isCollapsed ? 'Развернуть ▼' : 'Свернуть ▲';
+        }
+
+        refreshGlobalLb();
+    </script>
+
 
 
 

@@ -7,16 +7,19 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #120826;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(135deg, #1b0c38, #2d1459);
@@ -24,8 +27,109 @@
             border-radius: 12px;
             box-shadow: 0 0 25px rgba(255, 190, 11, 0.25);
             cursor: pointer;
+            aspect-ratio: 480 / 560;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #24124d;
+            border: 2px solid #ffbe0b;
+            color: #ffbe0b;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #ffbe0b;
+            color: #120826;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #24124d;
+            border: 2px solid #ffbe0b;
+            color: #ffbe0b;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #ffbe0b;
+            color: #120826;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(27, 12, 56, 0.96);
+            border: 2px solid #ffbe0b;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #ffbe0b;
+        }
+        .refresh-btn {
+            background: rgba(255, 190, 11, 0.2);
+            border: 1px solid #ffbe0b;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #ffbe0b;
+            color: #120826;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -33,12 +137,28 @@
 
 <canvas id="gameCanvas" width="480" height="560"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 <script>
-
-	const GAME_ID = 'game_7'; // Меняйте только это название в каждой из 20 игр
-	let roundStartTime = Date.now();
+    const GAME_ID = 'game_7';
+    let roundStartTime = Date.now();
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -51,15 +171,36 @@
     const offsetX = (canvas.width - (cols * cardW + (cols - 1) * gap)) / 2;
     const offsetY = 75;
 
-    let cards = new Array();
-    let flippedCards = new Array();
+    let cards = [];
+    let flippedCards = [];
     let moves = 0;
+    let finalScore = 0;
     let matchedPairs = 0;
     let lockBoard = false;
     let gameWon = false;
 
-    const symbols = new Array('tree', 'gift', 'snowman', 'star', 'candy', 'bauble', 'flake', 'candle');
-    let snow = new Array();
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
+    // Перевод ходов в очки: 8 ходов = 1000 очков, каждый лишний ход -30 очков (минимум 100)
+    function calculateScore(movesCount) {
+        const extraMoves = Math.max(0, movesCount - 8);
+        return Math.max(100, 1000 - extraMoves * 30);
+    }
+
+    const symbols = ['tree', 'gift', 'snowman', 'star', 'candy', 'bauble', 'flake', 'candle'];
+    let snow = [];
 
     for (let i = 0; i < 40; i++) {
         snow.push({
@@ -71,32 +212,33 @@
     }
 
     function initGame() {
+        roundStartTime = Date.now();
 
-		roundStartTime = Date.now();
-        
-		cards = new Array();
-        flippedCards = new Array();
+        cards = [];
+        flippedCards = [];
         moves = 0;
+        finalScore = 0;
         matchedPairs = 0;
         lockBoard = false;
         gameWon = false;
 
-        // Создаем 8 пар символов
-        let deck = new Array();
-        for (let i = 0; i < symbols.length; i++) {
-            deck.push(symbols.at(i));
-            deck.push(symbols.at(i));
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
         }
 
-        // Перемешиваем колоду (алгоритм Фишера-Йейтса)
+        let deck = [];
+        for (let i = 0; i < symbols.length; i++) {
+            deck.push(symbols[i]);
+            deck.push(symbols[i]);
+        }
+
         for (let i = deck.length - 1; i > 0; i--) {
             let j = Math.floor(Math.random() * (i + 1));
-            let temp = deck.at(i);
-            deck.splice(i, 1, deck.at(j));
-            deck.splice(j, 1, temp);
+            let temp = deck[i];
+            deck[i] = deck[j];
+            deck[j] = temp;
         }
 
-        // Расставляем карточки по сетке
         let index = 0;
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
@@ -105,7 +247,7 @@
                     y: offsetY + r * (cardH + gap),
                     w: cardW,
                     h: cardH,
-                    symbol: deck.at(index),
+                    symbol: deck[index],
                     flipped: false,
                     matched: false
                 });
@@ -126,7 +268,7 @@
         const my = (clientY - rect.top) * (canvas.height / rect.height);
 
         for (let i = 0; i < cards.length; i++) {
-            let card = cards.at(i);
+            let card = cards[i];
             if (
                 !card.flipped &&
                 !card.matched &&
@@ -146,39 +288,59 @@
     }
 
     function checkForMatch() {
-        const c1 = flippedCards.at(0);
-        const c2 = flippedCards.at(1);
+        const c1 = flippedCards[0];
+        const c2 = flippedCards[1];
 
         if (c1.symbol === c2.symbol) {
             c1.matched = true;
             c2.matched = true;
             matchedPairs++;
-            flippedCards = new Array();
+            flippedCards = [];
+
             if (matchedPairs === symbols.length) {
-                setTimeout(() => { gameWon = true; }, 400);
+                finalScore = calculateScore(moves);
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+
+                setTimeout(() => {
+                    gameWon = true;
+                    setTimeout(() => {
+                        if (typeof LeaderboardAPI !== 'undefined') {
+                            LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+                        } else {
+                            alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+                        }
+                    }, 700);
+                }, 400);
             }
         } else {
             lockBoard = true;
             setTimeout(() => {
                 c1.flipped = false;
                 c2.flipped = false;
-                flippedCards = new Array();
+                flippedCards = [];
                 lockBoard = false;
             }, 850);
         }
     }
 
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space' && gameWon) {
+            e.preventDefault();
+            initGame();
+        }
+    });
+
     canvas.addEventListener('mousedown', (e) => handleInput(e.clientX, e.clientY));
     canvas.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        handleInput(e.touches.item(0).clientX, e.touches.item(0).clientY);
+        handleInput(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: false });
     // --- ВЕКТОРНАЯ ОТРИСОВКА КАРТОЧЕК И СИМВОЛОВ ---
 
     function drawSymbol(symbol, cx, cy) {
         ctx.save();
         if (symbol === 'tree') {
-            // Ёлочка
             ctx.fillStyle = '#5c4033';
             ctx.fillRect(cx - 5, cy + 20, 10, 10);
             ctx.fillStyle = '#2a9d8f';
@@ -188,13 +350,11 @@
             ctx.lineTo(cx + 22, cy + 20);
             ctx.closePath();
             ctx.fill();
-            // Звезда на макушке
             ctx.fillStyle = '#ffbe0b';
             ctx.beginPath();
             ctx.arc(cx, cy - 29, 4, 0, Math.PI * 2);
             ctx.fill();
         } else if (symbol === 'gift') {
-            // Подарок
             ctx.fillStyle = '#e63946';
             ctx.fillRect(cx - 20, cy - 15, 40, 36);
             ctx.fillStyle = '#ffbe0b';
@@ -205,13 +365,11 @@
             ctx.arc(cx + 6, cy - 19, 5, 0, Math.PI * 2);
             ctx.fill();
         } else if (symbol === 'snowman') {
-            // Снеговик
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.arc(cx, cy + 12, 16, 0, Math.PI * 2);
             ctx.arc(cx, cy - 12, 11, 0, Math.PI * 2);
             ctx.fill();
-            // Глаза и нос
             ctx.fillStyle = '#1d3557';
             ctx.beginPath();
             ctx.arc(cx - 4, cy - 14, 2, 0, Math.PI * 2);
@@ -225,7 +383,6 @@
             ctx.closePath();
             ctx.fill();
         } else if (symbol === 'star') {
-            // Золотая звезда
             ctx.fillStyle = '#ffbe0b';
             ctx.beginPath();
             for (let i = 0; i < 5; i++) {
@@ -242,7 +399,6 @@
             ctx.closePath();
             ctx.fill();
         } else if (symbol === 'candy') {
-            // Новогодний леденец
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 8;
             ctx.lineCap = 'round';
@@ -253,11 +409,10 @@
             ctx.stroke();
 
             ctx.strokeStyle = '#e63946';
-            ctx.setLineDash(new Array(6, 6));
+            ctx.setLineDash([6, 6]);
             ctx.stroke();
-            ctx.setLineDash(new Array());
+            ctx.setLineDash([]);
         } else if (symbol === 'bauble') {
-            // Ёлочный шар
             ctx.fillStyle = '#3a86ff';
             ctx.beginPath();
             ctx.arc(cx, cy + 4, 20, 0, Math.PI * 2);
@@ -269,7 +424,6 @@
             ctx.arc(cx - 6, cy - 2, 5, 0, Math.PI * 2);
             ctx.fill();
         } else if (symbol === 'flake') {
-            // Снежинка
             ctx.strokeStyle = '#90e0ef';
             ctx.lineWidth = 3;
             ctx.lineCap = 'round';
@@ -281,10 +435,8 @@
                 ctx.stroke();
             }
         } else if (symbol === 'candle') {
-            // Свеча
             ctx.fillStyle = '#fb5607';
             ctx.fillRect(cx - 9, cy - 4, 18, 28);
-            // Пламя
             ctx.fillStyle = '#ffbe0b';
             ctx.beginPath();
             ctx.moveTo(cx, cy - 25);
@@ -298,27 +450,20 @@
     function drawCard(card) {
         ctx.save();
         if (card.flipped || card.matched) {
-            // Лицевая сторона
             ctx.fillStyle = card.matched ? '#1b4332' : '#24124d';
             ctx.strokeStyle = card.matched ? '#52b788' : '#ffbe0b';
             ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.roundRect(card.x, card.y, card.w, card.h, 10);
-            ctx.fill();
-            ctx.stroke();
+            ctx.fillRect(card.x, card.y, card.w, card.h);
+            ctx.strokeRect(card.x, card.y, card.w, card.h);
 
             drawSymbol(card.symbol, card.x + card.w / 2, card.y + card.h / 2);
         } else {
-            // Рубашка карточки
             ctx.fillStyle = '#d90429';
             ctx.strokeStyle = '#ffd166';
             ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.roundRect(card.x, card.y, card.w, card.h, 10);
-            ctx.fill();
-            ctx.stroke();
+            ctx.fillRect(card.x, card.y, card.w, card.h);
+            ctx.strokeRect(card.x, card.y, card.w, card.h);
 
-            // Узор на рубашке
             ctx.strokeStyle = 'rgba(255, 209, 102, 0.35)';
             ctx.lineWidth = 2;
             ctx.strokeRect(card.x + 8, card.y + 8, card.w - 16, card.h - 16);
@@ -333,10 +478,10 @@
 
     // --- ЦИКЛ ОТРИСОВКИ ---
 
-    function update() {
+    function update(dt) {
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed;
+            let s = snow[i];
+            s.y += s.speed * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
@@ -350,7 +495,7 @@
         // Снег на фоне
         ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -368,48 +513,47 @@
 
         // Все карточки
         for (let i = 0; i < cards.length; i++) {
-            drawCard(cards.at(i));
+            drawCard(cards[i]);
         }
 
         // Экран победы
         if (gameWon) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             ctx.fillStyle = '#ffbe0b';
             ctx.font = 'bold 34px Arial';
             ctx.textAlign = 'center';
-            ctx.fillText('ВСЕ ПАРЫ НАЙДЕНЫ!', canvas.width / 2, canvas.height / 2 - 35);
+            ctx.fillText('ВСЕ ПАРЫ НАЙДЕНЫ!', canvas.width / 2, canvas.height / 2 - 45);
 
             ctx.fillStyle = '#ffffff';
-            ctx.font = '22px Arial';
-            ctx.fillText(`Потрачено ходов: ${moves}`, canvas.width / 2, canvas.height / 2 + 10);
+            ctx.font = '20px Arial';
+            ctx.fillText(`Потрачено ходов: ${moves}`, canvas.width / 2, canvas.height / 2);
+
+            ctx.fillStyle = '#52b788';
+            ctx.font = 'bold 22px Arial';
+            ctx.fillText(`Начислено очков: ${finalScore}`, canvas.width / 2, canvas.height / 2 + 34);
 
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
-            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, moves, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
+            ctx.fillText('Кликните или нажмите Пробел, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 78);
         }
     }
 
     initGame();
 
-    function loop() {
-        update();
+    let lastFrameTime = performance.now();
+
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+
+        update(dt);
         draw();
         requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
 </script>
 
 </body>

@@ -7,24 +7,128 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #0b132b;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(to bottom, #0b132b, #1c2541);
             border: 3px solid #5bc0be;
             border-radius: 10px;
             box-shadow: 0 0 25px rgba(91, 192, 190, 0.25);
+            aspect-ratio: 540 / 600;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #1c2541;
+            border: 2px solid #5bc0be;
+            color: #6fffe9;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #5bc0be;
+            color: #0b132b;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #1c2541;
+            border: 2px solid #5bc0be;
+            color: #6fffe9;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #5bc0be;
+            color: #0b132b;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(28, 37, 65, 0.96);
+            border: 2px solid #5bc0be;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #6fffe9;
+        }
+        .refresh-btn {
+            background: rgba(91, 192, 190, 0.2);
+            border: 1px solid #5bc0be;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #5bc0be;
+            color: #0b132b;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -32,12 +136,28 @@
 
 <canvas id="gameCanvas" width="540" height="600"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 
 <script>
-
-    const GAME_ID = 'game_5'; // Меняйте только это название в каждой из 20 игр
+    const GAME_ID = 'game_5';
     let roundStartTime = Date.now();
 
     const canvas = document.getElementById('gameCanvas');
@@ -47,6 +167,20 @@
     let lives = 3;
     let gameOver = false;
     let gameWon = false;
+
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
 
     // Ледяная платформа (игрок)
     const paddle = {
@@ -76,9 +210,9 @@
     const brickOffsetTop = 65;
     const brickOffsetLeft = 22;
 
-    const rowColors = new Array('#e63946', '#f77f00', '#fcbf49', '#2a9d8f', '#4361ee');
-    let bricks = new Array();
-    let snow = new Array();
+    const rowColors = ['#e63946', '#f77f00', '#fcbf49', '#2a9d8f', '#4361ee'];
+    let bricks = [];
+    let snow = [];
 
     for (let i = 0; i < 45; i++) {
         snow.push({
@@ -90,15 +224,15 @@
     }
 
     function initBricks() {
-        bricks = new Array();
+        bricks = [];
         for (let r = 0; r < brickRowCount; r++) {
-            let row = new Array();
+            let row = [];
             for (let c = 0; c < brickColumnCount; c++) {
                 row.push({
                     x: c * (brickWidth + brickPadding) + brickOffsetLeft,
                     y: r * (brickHeight + brickPadding) + brickOffsetTop,
                     status: 1,
-                    color: rowColors.at(r % rowColors.length)
+                    color: rowColors[r % rowColors.length]
                 });
             }
             bricks.push(row);
@@ -113,28 +247,35 @@
     }
 
     function restartGame() {
-
         roundStartTime = Date.now();
-
         score = 0;
         lives = 3;
         gameOver = false;
         gameWon = false;
         paddle.x = canvas.width / 2 - paddle.width / 2;
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
+
         initBricks();
         resetBall();
     }
 
-    // Управление клавиатурой, мышью и тачем
-    const keys = { ArrowLeft: false, ArrowRight: false };
+    // Управление клавиатурой (с поддержкой A/D и защитой от ввода ника)
+    const keys = { left: false, right: false };
     window.addEventListener('keydown', (e) => {
-        if (e.code in keys) keys.ArrowLeft = (e.code === 'ArrowLeft') ? true : keys.ArrowLeft;
-        if (e.code in keys) keys.ArrowRight = (e.code === 'ArrowRight') ? true : keys.ArrowRight;
-        if (e.code === 'Space' && (gameOver || gameWon)) restartGame();
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+        if (e.code === 'Space' && (gameOver || gameWon)) {
+            e.preventDefault();
+            restartGame();
+        }
     });
     window.addEventListener('keyup', (e) => {
-        if (e.code === 'ArrowLeft') keys.ArrowLeft = false;
-        if (e.code === 'ArrowRight') keys.ArrowRight = false;
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
     });
 
     function movePaddle(clientX) {
@@ -146,9 +287,17 @@
     }
 
     canvas.addEventListener('mousemove', (e) => movePaddle(e.clientX));
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameOver || gameWon) {
+            restartGame();
+            return;
+        }
+        movePaddle(e.touches[0].clientX);
+    }, { passive: false });
     canvas.addEventListener('touchmove', (e) => {
         e.preventDefault();
-        movePaddle(e.touches.item(0).clientX);
+        movePaddle(e.touches[0].clientX);
     }, { passive: false });
     canvas.addEventListener('click', () => {
         if (gameOver || gameWon) restartGame();
@@ -157,17 +306,13 @@
 
     function drawPaddle() {
         ctx.save();
-        // Основа ледяной платформы
+        // Основа ледяной платформы (совместимая со всеми браузерами)
         ctx.fillStyle = '#5bc0be';
-        ctx.beginPath();
-        ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
-        ctx.fill();
+        ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
 
         // Снежная шапка сверху
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.roundRect(paddle.x, paddle.y, paddle.width, 6, 4);
-        ctx.fill();
+        ctx.fillRect(paddle.x, paddle.y, paddle.width, 6);
         ctx.restore();
     }
 
@@ -184,18 +329,16 @@
 
     function drawBricks() {
         for (let r = 0; r < brickRowCount; r++) {
-            let row = bricks.at(r);
+            let row = bricks[r];
             for (let c = 0; c < brickColumnCount; c++) {
-                let b = row.at(c);
+                let b = row[c];
                 if (b.status === 1) {
                     ctx.save();
                     // Тело подарка-блока
                     ctx.fillStyle = b.color;
-                    ctx.beginPath();
-                    ctx.roundRect(b.x, b.y, brickWidth, brickHeight, 4);
-                    ctx.fill();
+                    ctx.fillRect(b.x, b.y, brickWidth, brickHeight);
 
-                    // Золотая лента посередине
+                    // Белая лента посередине
                     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
                     ctx.fillRect(b.x + brickWidth / 2 - 3, b.y, 6, brickHeight);
                     ctx.fillRect(b.x, b.y + brickHeight / 2 - 2, brickWidth, 4);
@@ -222,12 +365,27 @@
 
     // --- ЛОГИКА ---
 
+    function triggerEndGame(won) {
+        if (gameOver || gameWon) return;
+        if (won) gameWon = true;
+        else gameOver = true;
+
+        setTimeout(() => {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
     function collisionDetection() {
         let activeBricks = 0;
         for (let r = 0; r < brickRowCount; r++) {
-            let row = bricks.at(r);
+            let row = bricks[r];
             for (let c = 0; c < brickColumnCount; c++) {
-                let b = row.at(c);
+                let b = row[c];
                 if (b.status === 1) {
                     activeBricks++;
                     if (
@@ -245,15 +403,15 @@
             }
         }
         if (activeBricks === 0) {
-            gameWon = true;
+            triggerEndGame(true);
         }
     }
 
-    function update() {
+    function update(dt) {
         // Фоновый снег
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed;
+            let s = snow[i];
+            s.y += s.speed * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
@@ -263,24 +421,30 @@
         if (gameOver || gameWon) return;
 
         // Движение платформы с клавиатуры
-        if (keys.ArrowLeft) paddle.x -= paddle.speed;
-        if (keys.ArrowRight) paddle.x += paddle.speed;
+        if (keys.left) paddle.x -= paddle.speed * dt;
+        if (keys.right) paddle.x += paddle.speed * dt;
         paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, paddle.x));
 
         // Движение снежка
-        ball.x += ball.dx;
-        ball.y += ball.dy;
+        ball.x += ball.dx * dt;
+        ball.y += ball.dy * dt;
 
         // Отскок от левой и правой стен
-        if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
-            ball.dx = -ball.dx;
-        }
-        // Отскок от потолка
-        if (ball.y - ball.radius < 0) {
-            ball.dy = -ball.dy;
+        if (ball.x + ball.radius > canvas.width) {
+            ball.x = canvas.width - ball.radius;
+            ball.dx = -Math.abs(ball.dx);
+        } else if (ball.x - ball.radius < 0) {
+            ball.x = ball.radius;
+            ball.dx = Math.abs(ball.dx);
         }
 
-        // Отскок от платформы (с изменением угла в зависимости от места удара)
+        // Отскок от потолка
+        if (ball.y - ball.radius < 0) {
+            ball.y = ball.radius;
+            ball.dy = Math.abs(ball.dy);
+        }
+
+        // Отскок от платформы
         if (
             ball.y + ball.radius >= paddle.y &&
             ball.y - ball.radius <= paddle.y + paddle.height &&
@@ -299,7 +463,7 @@
         if (ball.y - ball.radius > canvas.height) {
             lives--;
             if (lives <= 0) {
-                gameOver = true;
+                triggerEndGame(false);
             } else {
                 resetBall();
             }
@@ -314,7 +478,7 @@
         // Снег
         ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -351,29 +515,23 @@
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
             ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 55);
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
         }
     }
 
     initBricks();
 
-    function loop() {
-        update();
+    let lastFrameTime = performance.now();
+
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+
+        update(dt);
         draw();
         requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
 </script>
 
 </body>

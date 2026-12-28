@@ -7,24 +7,128 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #07111a;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(to bottom, #0a192f, #172a45, #233554);
             border: 3px solid #f7b801;
             border-radius: 10px;
             box-shadow: 0 0 25px rgba(247, 184, 1, 0.25);
+            aspect-ratio: 440 / 600;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #172a45;
+            border: 2px solid #f7b801;
+            color: #ffd166;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #f7b801;
+            color: #07111a;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #172a45;
+            border: 2px solid #f7b801;
+            color: #ffd166;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #f7b801;
+            color: #07111a;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(23, 42, 69, 0.96);
+            border: 2px solid #f7b801;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #f7b801;
+        }
+        .refresh-btn {
+            background: rgba(247, 184, 1, 0.2);
+            border: 1px solid #f7b801;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #f7b801;
+            color: #07111a;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -32,13 +136,29 @@
 
 <canvas id="gameCanvas" width="440" height="600"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 
 <script>
-
-  const GAME_ID = 'game_6'; // Меняйте только это название в каждой из 20 игр
-  let roundStartTime = Date.now();
+    const GAME_ID = 'game_6';
+    let roundStartTime = Date.now();
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -47,7 +167,21 @@
     let highScore = 0;
     let gameStarted = false;
     let gameOver = false;
-    let frameCount = 0;
+    let spawnTimer = 0;
+
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
 
     // Сани Деда Мороза (Игрок)
     const santa = {
@@ -60,13 +194,20 @@
         lift: -7.5
     };
 
-    const pipeWidth = 65;
-    const pipeGap = 255;
-    const pipeSpeed = 2.8;
+    // Динамические параметры сложности
+    let pipeWidth = 65;
+    let pipeGap = 255;
+    let pipeSpeed = 2.8;
 
-    let pipes = new Array();
-    let snow = new Array();
-    let stars = new Array();
+    function updateDifficulty() {
+        pipeSpeed = Math.min(4.6, 2.8 + score * 0.04);
+        pipeGap = Math.max(155, 255 - score * 2);
+        pipeWidth = Math.min(85, 65 + score * 0.5);
+    }
+
+    let pipes = [];
+    let snow = [];
+    let stars = [];
 
     // Звёзды на небе
     for (let i = 0; i < 35; i++) {
@@ -94,12 +235,14 @@
         }
         if (!gameStarted) {
             gameStarted = true;
+            roundStartTime = Date.now();
         }
         santa.vy = santa.lift;
     }
 
     window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
             e.preventDefault();
             flap();
         }
@@ -122,6 +265,7 @@
 
         pipes.push({
             x: canvas.width + 10,
+            width: pipeWidth,
             top: topHeight,
             bottom: topHeight + pipeGap,
             passed: false
@@ -129,23 +273,25 @@
     }
 
     function restartGame() {
-
         roundStartTime = Date.now();
-
         if (score > highScore) highScore = score;
         score = 0;
-        pipes = new Array();
+        updateDifficulty();
+        pipes = [];
         santa.y = canvas.height / 2;
         santa.vy = 0;
         gameStarted = false;
         gameOver = false;
-        frameCount = 0;
+        spawnTimer = 0;
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
     }
     // --- ВЕКТОРНАЯ ОТРИСОВКА ---
 
     function drawSantaSleigh(x, y, w, h, vy) {
         ctx.save();
-        // Наклон саней в зависимости от вертикальной скорости
         const angle = Math.max(-0.45, Math.min(0.45, vy * 0.05));
         ctx.translate(x + w / 2, y + h / 2);
         ctx.rotate(angle);
@@ -210,49 +356,59 @@
     }
 
     function drawPipe(p) {
+        const w = p.width || pipeWidth;
         ctx.save();
-        // Верхняя колонна (ледяной сталактит)
-        const topGrad = ctx.createLinearGradient(p.x, 0, p.x + pipeWidth, 0);
+        const topGrad = ctx.createLinearGradient(p.x, 0, p.x + w, 0);
         topGrad.addColorStop(0, '#48cae4');
         topGrad.addColorStop(0.5, '#90e0ef');
         topGrad.addColorStop(1, '#0096c7');
 
         ctx.fillStyle = topGrad;
-        ctx.fillRect(p.x, 0, pipeWidth, p.top);
+        ctx.fillRect(p.x, 0, w, p.top);
 
-        // Окантовка и сосульки сверху
         ctx.fillStyle = '#caf0f8';
-        ctx.fillRect(p.x - 4, p.top - 16, pipeWidth + 8, 16);
+        ctx.fillRect(p.x - 4, p.top - 16, w + 8, 16);
 
-        // Нижняя колонна (заснеженная башня)
         const botHeight = canvas.height - 30 - p.bottom;
         ctx.fillStyle = topGrad;
-        ctx.fillRect(p.x, p.bottom, pipeWidth, botHeight);
+        ctx.fillRect(p.x, p.bottom, w, botHeight);
 
-        // Снежная шапка снизу
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(p.x - 4, p.bottom, pipeWidth + 8, 16);
+        ctx.fillRect(p.x - 4, p.bottom, w + 8, 16);
 
         ctx.restore();
     }
 
     // --- ЛОГИКА ---
 
-    function update() {
+    function triggerGameOver() {
+        if (gameOver) return;
+        gameOver = true;
+        setTimeout(() => {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
+    function update(dt) {
         // Снег идет всегда
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.x -= gameStarted && !gameOver ? pipeSpeed * 0.4 : 0.3;
-            s.y += s.speed;
+            let s = snow[i];
+            s.x -= (gameStarted && !gameOver ? pipeSpeed * 0.4 : 0.3) * dt;
+            s.y += s.speed * dt;
             if (s.y > canvas.height) s.y = 0;
             if (s.x < 0) s.x = canvas.width;
         }
 
         if (!gameStarted || gameOver) return;
 
-        // Физика саней
-        santa.vy += santa.gravity;
-        santa.y += santa.vy;
+        // Физика саней с учётом Delta Time
+        santa.vy += santa.gravity * dt;
+        santa.y += santa.vy * dt;
 
         // Потолок
         if (santa.y < 0) {
@@ -263,38 +419,43 @@
         // Падение в сугроб внизу
         if (santa.y + santa.height >= canvas.height - 30) {
             santa.y = canvas.height - 30 - santa.height;
-            gameOver = true;
+            triggerGameOver();
             return;
         }
 
-        // Генерация препятствий
-        frameCount++;
-        if (frameCount % 105 === 0) {
+        // Генерация препятствий с сохранением дистанции при разгоне
+        spawnTimer += dt;
+        if (spawnTimer >= (294 / pipeSpeed)) {
             spawnPipe();
+            spawnTimer = 0;
         }
 
         // Движение препятствий и столкновения
         for (let i = pipes.length - 1; i >= 0; i--) {
-            let p = pipes.at(i);
-            p.x -= pipeSpeed;
+            let p = pipes[i];
+            const w = p.width || pipeWidth;
+            p.x -= pipeSpeed * dt;
 
-            // Начисление очков за пролет
-            if (!p.passed && p.x + pipeWidth < santa.x) {
+            // Начисление очков за пролет и усложнение
+            if (!p.passed && p.x + w < santa.x) {
                 p.passed = true;
                 score++;
+                if (typeof updateDifficulty === 'function') {
+                    updateDifficulty();
+                }
             }
 
-            // Проверка столкновения (с небольшим отступом для честности)
+            // Проверка столкновения
             const pad = 4;
             if (
                 santa.x + santa.width - pad > p.x &&
-                santa.x + pad < p.x + pipeWidth &&
+                santa.x + pad < p.x + w &&
                 (santa.y + pad < p.top || santa.y + santa.height - pad > p.bottom)
             ) {
-                gameOver = true;
+                triggerGameOver();
             }
 
-            if (p.x + pipeWidth < -10) {
+            if (p.x + w < -10) {
                 pipes.splice(i, 1);
             }
         }
@@ -306,7 +467,7 @@
         // Звёзды
         ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         for (let i = 0; i < stars.length; i++) {
-            let st = stars.at(i);
+            let st = stars[i];
             ctx.beginPath();
             ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
             ctx.fill();
@@ -315,7 +476,7 @@
         // Снег
         ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -323,7 +484,7 @@
 
         // Колонны
         for (let i = 0; i < pipes.length; i++) {
-            drawPipe(pipes.at(i));
+            drawPipe(pipes[i]);
         }
 
         // Нижний сугроб
@@ -367,28 +528,21 @@
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
             ctx.fillText('Нажмите Пробел или кликните для рестарта', canvas.width / 2, canvas.height / 2 + 75);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
         }
     }
 
-    function loop() {
-        update();
+    let lastFrameTime = performance.now();
+
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+
+        update(dt);
         draw();
         requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
 </script>
 
 </body>

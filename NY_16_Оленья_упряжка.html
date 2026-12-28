@@ -7,24 +7,128 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #081220;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(to bottom, #1e293b, #334155);
             border: 3px solid #f59e0b;
             border-radius: 12px;
             box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
+            aspect-ratio: 420 / 640;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #1e293b;
+            border: 2px solid #f59e0b;
+            color: #fde68a;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #f59e0b;
+            color: #081220;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #1e293b;
+            border: 2px solid #f59e0b;
+            color: #fde68a;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #f59e0b;
+            color: #081220;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(15, 23, 42, 0.96);
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #f59e0b;
+        }
+        .refresh-btn {
+            background: rgba(245, 158, 11, 0.2);
+            border: 1px solid #f59e0b;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #f59e0b;
+            color: #081220;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -32,32 +136,63 @@
 
 <canvas id="gameCanvas" width="420" height="640"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 
 <script>
-
-  const GAME_ID = 'game_16'; // Меняйте только это название в каждой из 20 игр
-  let roundStartTime = Date.now();
+    const GAME_ID = 'game_16';
+    let roundStartTime = Date.now();
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
     // Координаты центров 3 полос движения
-    const lanes = new Array(95, 210, 325);
+    const lanes = new Array(95, 210, 325); // не отрисовал сам
     let currentLane = 1;
-    let playerX = lanes.at(currentLane);
+    let playerX = lanes[currentLane];
     const playerY = canvas.height - 105;
 
     let score = 0;
     let highScore = 0;
-    let roadSpeed = 5.5;
+    let roadSpeed = 4.5;
     let roadOffset = 0;
     let gameOver = false;
     let spawnTimer = 0;
 
-    let items = new Array();
-    let snow = new Array();
+    let items = [];
+    let effects = [];
+    let snow = [];
 
     // Фоновый снег
     for (let i = 0; i < 45; i++) {
@@ -75,7 +210,9 @@
     }
 
     window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
         if (gameOver && e.code === 'Space') {
+            e.preventDefault();
             restartGame();
             return;
         }
@@ -91,16 +228,18 @@
             restartGame();
             return;
         }
-        touchStartX = e.touches.item(0).clientX;
+        touchStartX = e.touches[0].clientX;
     }, { passive: false });
 
     canvas.addEventListener('touchend', (e) => {
-        const diff = e.changedTouches.item(0).clientX - touchStartX;
+        if (gameOver) return;
+        const endX = e.changedTouches[0].clientX;
+        const diff = endX - touchStartX;
         if (Math.abs(diff) > 20) {
             changeLane(diff > 0 ? 1 : -1);
         } else {
             const rect = canvas.getBoundingClientRect();
-            const tapX = (e.changedTouches.item(0).clientX - rect.left) * (canvas.width / rect.width);
+            const tapX = (endX - rect.left) * (canvas.width / rect.width);
             changeLane(tapX < canvas.width / 2 ? -1 : 1);
         }
     });
@@ -116,17 +255,14 @@
     });
 
     function spawnRow() {
-        // Выбираем 1 или 2 полосы для препятствий, оставляя минимум 1 свободной
         const safeLane = Math.floor(Math.random() * 3);
 
         for (let i = 0; i < 3; i++) {
             if (i === safeLane) {
-                // С вероятностью 55% ставим подарок на свободную полосу
                 if (Math.random() < 0.55) {
                     items.push({ lane: i, y: -50, type: 'gift' });
                 }
             } else {
-                // На остальных полосах ставим ёлку или сугроб
                 if (Math.random() < 0.8) {
                     items.push({
                         lane: i,
@@ -139,18 +275,23 @@
     }
 
     function restartGame() {
-
         roundStartTime = Date.now();
 
         if (Math.floor(score) > highScore) highScore = Math.floor(score);
         score = 0;
-        roadSpeed = 5.5;
+        roadSpeed = 4.5;
         currentLane = 1;
-        playerX = lanes.at(currentLane);
-        items = new Array();
+        playerX = lanes[currentLane];
+        items = [];
+        effects = [];
         gameOver = false;
         spawnTimer = 0;
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
     }
+
     // --- ВЕКТОРНАЯ ОТРИСОВКА ---
 
     function drawRoad() {
@@ -168,7 +309,7 @@
         // Разделительная разметка полос
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
         ctx.lineWidth = 4;
-        ctx.setLineDash(new Array(28, 28));
+        ctx.setLineDash([28, 28]);
         ctx.lineDashOffset = -roadOffset;
 
         ctx.beginPath();
@@ -195,9 +336,7 @@
 
         // Олень впереди
         ctx.fillStyle = '#92400e';
-        ctx.beginPath();
-        ctx.roundRect(x - 10, y - 52, 20, 28, 8);
-        ctx.fill();
+        ctx.fillRect(x - 10, y - 52, 20, 28);
 
         // Голова оленя и красный нос
         ctx.fillStyle = '#78350f';
@@ -222,13 +361,11 @@
 
         // Сани Деда Мороза сзади
         ctx.fillStyle = '#dc2626';
-        ctx.beginPath();
-        ctx.roundRect(x - 20, y + 4, 40, 52, 8);
-        ctx.fill();
+        ctx.fillRect(x - 20, y + 4, 40, 52);
 
         ctx.strokeStyle = '#fbbf24';
         ctx.lineWidth = 3;
-        ctx.stroke();
+        ctx.strokeRect(x - 20, y + 4, 40, 52);
 
         // Мешок с подарками в санях
         ctx.fillStyle = '#059669';
@@ -250,7 +387,7 @@
     }
 
     function drawObstacleItem(item) {
-        const x = lanes.at(item.lane);
+        const x = lanes[item.lane];
         const y = item.y;
         ctx.save();
 
@@ -259,9 +396,7 @@
             ctx.shadowColor = '#facc15';
             ctx.shadowBlur = 12;
             ctx.fillStyle = '#f59e0b';
-            ctx.beginPath();
-            ctx.roundRect(x - 18, y - 18, 36, 36, 6);
-            ctx.fill();
+            ctx.fillRect(x - 18, y - 18, 36, 36);
             ctx.shadowBlur = 0;
 
             ctx.fillStyle = '#ef4444';
@@ -301,30 +436,38 @@
 
     // --- ЛОГИКА ---
 
-    function update() {
+    function update(dt) {
         // Фоновый снег
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed + (gameOver ? 0 : roadSpeed * 0.4);
+            let s = snow[i];
+            s.y += (s.speed + (gameOver ? 0 : roadSpeed * 0.4)) * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
             }
         }
 
+        // Всплывающий текст очков
+        for (let i = effects.length - 1; i >= 0; i--) {
+            let ef = effects[i];
+            ef.y -= 1.2 * dt;
+            ef.life -= 0.035 * dt;
+            if (ef.life <= 0) effects.splice(i, 1);
+        }
+
         if (gameOver) return;
 
         // Плавное перестроение упряжки между полосами
-        const targetX = lanes.at(currentLane);
-        playerX += (targetX - playerX) * 0.22;
+        const targetX = lanes[currentLane];
+        playerX += (targetX - playerX) * Math.min(1, 0.22 * dt);
 
         // Движение дороги и ускорение
-        roadOffset = (roadOffset + roadSpeed) % 56;
-        roadSpeed = Math.min(12.5, roadSpeed + 0.002);
-        score += roadSpeed * 0.04;
+        roadOffset = (roadOffset + roadSpeed * dt) % 56;
+        roadSpeed = Math.min(12.5, roadSpeed + 0.002 * dt);
+        score += roadSpeed * 0.04 * dt;
 
         // Генерация препятствий и подарков
-        spawnTimer += roadSpeed;
+        spawnTimer += roadSpeed * dt;
         if (spawnTimer > 210) {
             spawnRow();
             spawnTimer = 0;
@@ -332,31 +475,33 @@
 
         // Движение объектов и проверка столкновений
         for (let i = items.length - 1; i >= 0; i--) {
-            let it = items.at(i);
-            it.y += roadSpeed;
+            let it = items[i];
+            it.y += roadSpeed * dt;
 
-            const itemX = lanes.at(it.lane);
+            const itemX = lanes[it.lane];
             const dx = Math.abs(playerX - itemX);
             const dy = Math.abs((playerY - 5) - it.y);
 
             if (dx < 26 && dy < 42) {
                 if (it.type === 'gift') {
                     score += 50;
+                    effects.push({ x: itemX, y: it.y - 15, text: '+50!', life: 1 });
                     items.splice(i, 1);
                     continue;
                 } else {
                     gameOver = true;
+                    const finalScore = Math.floor(score);
+                    if (finalScore > highScore) highScore = finalScore;
 
-           // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
+                    setTimeout(() => {
+                        if (typeof LeaderboardAPI !== 'undefined') {
+                            const durationSec = (Date.now() - roundStartTime) / 1000;
+                            LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+                        } else {
+                            alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+                        }
+                    }, 700);
+                    return;
                 }
             }
 
@@ -372,15 +517,27 @@
         drawRoad();
 
         for (let i = 0; i < items.length; i++) {
-            drawObstacleItem(items.at(i));
+            drawObstacleItem(items[i]);
         }
 
         drawReindeerSleigh(playerX, playerY);
 
+        // Всплывающий текст (+50!)
+        for (let i = 0; i < effects.length; i++) {
+            let ef = effects[i];
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ef.life);
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(ef.text, ef.x, ef.y);
+            ctx.restore();
+        }
+
         // Снег поверх трассы
         ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -419,14 +576,20 @@
         }
     }
 
-    function loop() {
-        update();
+    let lastFrameTime = performance.now();
+
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+
+        update(dt);
         draw();
         requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
 </script>
 
 </body>
 </html>
+

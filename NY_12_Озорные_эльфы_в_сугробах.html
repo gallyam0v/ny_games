@@ -7,16 +7,19 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #0b192c;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(to bottom, #102a43, #243b53);
@@ -24,8 +27,109 @@
             border-radius: 12px;
             box-shadow: 0 0 25px rgba(6, 214, 160, 0.25);
             cursor: pointer;
+            aspect-ratio: 480 / 540;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #243b53;
+            border: 2px solid #06d6a0;
+            color: #a7f3d0;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #06d6a0;
+            color: #0b192c;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #243b53;
+            border: 2px solid #06d6a0;
+            color: #a7f3d0;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #06d6a0;
+            color: #0b192c;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(16, 42, 67, 0.96);
+            border: 2px solid #06d6a0;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #06d6a0;
+        }
+        .refresh-btn {
+            background: rgba(6, 214, 160, 0.2);
+            border: 1px solid #06d6a0;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #06d6a0;
+            color: #0b192c;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -33,13 +137,29 @@
 
 <canvas id="gameCanvas" width="480" height="540"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 
 <script>
-
-  const GAME_ID = 'game_12'; // Меняйте только это название в каждой из 20 игр
-  let roundStartTime = Date.now();
+    const GAME_ID = 'game_12';
+    let roundStartTime = Date.now();
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -54,9 +174,23 @@
     let lastTime = 0;
     let spawnTimer = 0;
 
-    let holes = new Array();
-    let effects = new Array();
-    let snow = new Array();
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
+    let holes = [];
+    let effects = [];
+    let snow = [];
 
     // Фоновый снег
     for (let i = 0; i < 45; i++) {
@@ -64,15 +198,13 @@
             x: Math.random() * canvas.width,
             y: Math.random() * canvas.height,
             r: Math.random() * 2 + 1,
-            speed: Math.random() * 0.8 + 0.3
+            speed: Math.random() * 48 + 18 // пикселей в секунду
         });
     }
 
     function initHoles() {
-
         roundStartTime = Date.now();
-
-        holes = new Array();
+        holes = [];
         const startX = 110;
         const startY = 140;
         const gapX = 130;
@@ -91,17 +223,31 @@
         }
     }
 
+    function restartGame() {
+        score = 0;
+        timeLeft = 40;
+        gameOver = false;
+        spawnTimer = 0;
+        effects = [];
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
+
+        initHoles();
+    }
+
     function spawnCharacter() {
-        let emptyHoles = new Array();
+        let emptyHoles = [];
         for (let i = 0; i < holes.length; i++) {
-            if (holes.at(i).state === 'empty') {
-                emptyHoles.push(holes.at(i));
+            if (holes[i].state === 'empty') {
+                emptyHoles.push(holes[i]);
             }
         }
 
         if (emptyHoles.length === 0) return;
 
-        const hole = emptyHoles.at(Math.floor(Math.random() * emptyHoles.length));
+        const hole = emptyHoles[Math.floor(Math.random() * emptyHoles.length)];
         const rand = Math.random();
 
         if (rand < 0.22) {
@@ -129,13 +275,7 @@
 
     function handleClick(clientX, clientY) {
         if (gameOver) {
-            score = 0;
-            timeLeft = 40;
-            gameOver = false;
-            effects = new Array();
-            initHoles();
-            lastTime = performance.now();
-            requestAnimationFrame(loop);
+            restartGame();
             return;
         }
 
@@ -144,7 +284,7 @@
         const my = (clientY - rect.top) * (canvas.height / rect.height);
 
         for (let i = 0; i < holes.length; i++) {
-            let h = holes.at(i);
+            let h = holes[i];
             if (h.state === 'empty') continue;
 
             const dist = Math.hypot(mx - h.x, my - (h.y - 10));
@@ -166,11 +306,20 @@
         }
     }
 
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space' && gameOver) {
+            e.preventDefault();
+            restartGame();
+        }
+    });
+
     canvas.addEventListener('mousedown', (e) => handleClick(e.clientX, e.clientY));
     canvas.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        handleClick(e.touches.item(0).clientX, e.touches.item(0).clientY);
+        handleClick(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: false });
+
     // --- ВЕКТОРНАЯ ОТРИСОВКА ---
 
     function drawHole(h) {
@@ -193,7 +342,6 @@
             const offsetY = (1 - h.popProgress) * 45;
 
             ctx.save();
-            // Обрезаем нижнюю часть персонажа, чтобы он вылезал из лунки
             ctx.beginPath();
             ctx.rect(h.x - holeRadius, h.y - 75, holeRadius * 2, 85);
             ctx.clip();
@@ -201,13 +349,11 @@
             const cy = h.y - 12 + offsetY;
 
             if (h.state === 'elf') {
-                // Голова эльфа
                 ctx.fillStyle = '#ffcdb2';
                 ctx.beginPath();
                 ctx.arc(h.x, cy, 18, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Острые ушки
                 ctx.beginPath();
                 ctx.moveTo(h.x - 16, cy - 2);
                 ctx.lineTo(h.x - 26, cy - 8);
@@ -217,7 +363,6 @@
                 ctx.lineTo(h.x + 16, cy + 5);
                 ctx.fill();
 
-                // Глаза и улыбка
                 ctx.fillStyle = '#1d3557';
                 ctx.beginPath();
                 ctx.arc(h.x - 6, cy - 2, 2.5, 0, Math.PI * 2);
@@ -230,7 +375,6 @@
                 ctx.arc(h.x, cy + 4, 6, 0.1 * Math.PI, 0.9 * Math.PI);
                 ctx.stroke();
 
-                // Зелёный колпак эльфа
                 ctx.fillStyle = '#06d6a0';
                 ctx.beginPath();
                 ctx.moveTo(h.x - 19, cy - 10);
@@ -239,13 +383,11 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Помпон
                 ctx.fillStyle = '#ffd166';
                 ctx.beginPath();
                 ctx.arc(h.x, cy - 38, 4.5, 0, Math.PI * 2);
                 ctx.fill();
             } else if (h.state === 'gold') {
-                // Золотой бонусный снеговик
                 ctx.fillStyle = '#ffd166';
                 ctx.shadowColor = '#ffd166';
                 ctx.shadowBlur = 12;
@@ -255,7 +397,6 @@
                 ctx.fill();
                 ctx.shadowBlur = 0;
 
-                // Глаза и морковка
                 ctx.fillStyle = '#1d3557';
                 ctx.beginPath();
                 ctx.arc(h.x - 5, cy - 18, 2, 0, Math.PI * 2);
@@ -270,7 +411,6 @@
                 ctx.closePath();
                 ctx.fill();
             } else if (h.state === 'bomb') {
-                // Бомба-хлопушка
                 ctx.fillStyle = '#1e293b';
                 ctx.beginPath();
                 ctx.arc(h.x, cy, 20, 0, Math.PI * 2);
@@ -279,7 +419,6 @@
                 ctx.lineWidth = 3;
                 ctx.stroke();
 
-                // Фитиль и искра
                 ctx.strokeStyle = '#ffd166';
                 ctx.beginPath();
                 ctx.moveTo(h.x, cy - 20);
@@ -291,7 +430,6 @@
                 ctx.arc(h.x + 8, cy - 30, 4.5, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Опасный крест
                 ctx.strokeStyle = '#ef4444';
                 ctx.lineWidth = 3.5;
                 ctx.beginPath();
@@ -316,11 +454,25 @@
 
     // --- ЛОГИКА ---
 
+    function triggerGameOver() {
+        if (gameOver) return;
+        gameOver = true;
+
+        setTimeout(() => {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
     function update(dt) {
         // Снег на фоне
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed;
+            let s = snow[i];
+            s.y += s.speed * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
@@ -329,8 +481,8 @@
 
         // Всплывающие очки
         for (let i = effects.length - 1; i >= 0; i--) {
-            let ef = effects.at(i);
-            ef.y -= 1.2;
+            let ef = effects[i];
+            ef.y -= 72 * dt;
             ef.life -= dt * 1.4;
             if (ef.life <= 0) effects.splice(i, 1);
         }
@@ -340,7 +492,7 @@
         timeLeft -= dt;
         if (timeLeft <= 0) {
             timeLeft = 0;
-            gameOver = true;
+            triggerGameOver();
             return;
         }
 
@@ -354,7 +506,7 @@
 
         // Анимация и таймер скрытия в лунках
         for (let i = 0; i < holes.length; i++) {
-            let h = holes.at(i);
+            let h = holes[i];
             if (h.state !== 'empty') {
                 if (h.popProgress < 1) {
                     h.popProgress = Math.min(1, h.popProgress + dt * 6);
@@ -374,7 +526,7 @@
         // Снег
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -382,12 +534,12 @@
 
         // Все 9 лунок
         for (let i = 0; i < holes.length; i++) {
-            drawHole(holes.at(i));
+            drawHole(holes[i]);
         }
 
         // Всплывающий текст очков
         for (let i = 0; i < effects.length; i++) {
-            let ef = effects.at(i);
+            let ef = effects[i];
             ctx.save();
             ctx.globalAlpha = Math.max(0, ef.life);
             ctx.fillStyle = ef.color;
@@ -423,19 +575,7 @@
 
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
-            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
+            ctx.fillText('Кликните или нажмите Пробел, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 55);
         }
     }
 
@@ -443,15 +583,12 @@
 
     function loop(timestamp) {
         if (!lastTime) lastTime = timestamp;
-        const dt = (timestamp - lastTime) / 1000;
+        const dt = Math.min(0.1, (timestamp - lastTime) / 1000);
         lastTime = timestamp;
 
         update(dt);
         draw();
-
-        if (!gameOver) {
-            requestAnimationFrame(loop);
-        }
+        requestAnimationFrame(loop);
     }
 
     requestAnimationFrame(loop);

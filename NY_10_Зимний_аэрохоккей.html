@@ -7,16 +7,19 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
             background-color: #07131e;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
         canvas {
             background: linear-gradient(to bottom, #0d2137, #143656, #0d2137);
@@ -24,8 +27,109 @@
             border-radius: 14px;
             box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
             cursor: none;
+            aspect-ratio: 440 / 640;
+            width: auto;
+            height: auto;
             max-width: 100%;
             max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Кнопка возврата в меню (левый верхний угол) */
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #143656;
+            border: 2px solid #38bdf8;
+            color: #bae6fd;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #38bdf8;
+            color: #07131e;
+        }
+
+        /* Плавающая кнопка рекордов (правый верхний угол) */
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #143656;
+            border: 2px solid #38bdf8;
+            color: #bae6fd;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #38bdf8;
+            color: #07131e;
+        }
+
+        /* Выпадающая панель с рекордами */
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(13, 33, 55, 0.96);
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #38bdf8;
+        }
+        .refresh-btn {
+            background: rgba(56, 189, 248, 0.2);
+            border: 1px solid #38bdf8;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #38bdf8;
+            color: #07131e;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
         }
     </style>
 </head>
@@ -33,13 +137,29 @@
 
 <canvas id="gameCanvas" width="440" height="640"></canvas>
 
-<script src="leaderboard.js"></script>
+<!-- Кнопка возврата в главное меню -->
+<a href="index.html" class="menu-back-btn">← В меню</a>
 
+<!-- Кнопка открытия/скрытия рекордов -->
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<!-- Скрываемая панель таблицы лидеров -->
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
 
 <script>
-
-  const GAME_ID = 'game_10'; // Меняйте только это название в каждой из 20 игр
-  let roundStartTime = Date.now();
+    const GAME_ID = 'game_10';
+    let roundStartTime = Date.now();
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -49,8 +169,27 @@
 
     let playerScore = 0;
     let botScore = 0;
+    let finalScore = 0;
     let gameOver = false;
     let winnerText = '';
+
+    // Таймер защиты от застревания шайбы в углу
+    let cornerStuckTimer = 0;
+    let botRetreatTimer = 0;
+
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
 
     // Бита игрока (снизу)
     const player = {
@@ -83,7 +222,7 @@
         maxSpeed: 13
     };
 
-    let snow = new Array();
+    let snow = [];
     for (let i = 0; i < 40; i++) {
         snow.push({
             x: Math.random() * canvas.width,
@@ -98,6 +237,8 @@
         puck.y = scorer === 'player' ? canvas.height / 2 - 60 : (scorer === 'bot' ? canvas.height / 2 + 60 : canvas.height / 2);
         puck.vx = 0;
         puck.vy = 0;
+        cornerStuckTimer = 0;
+        botRetreatTimer = 0;
 
         player.x = canvas.width / 2;
         player.y = canvas.height - 90;
@@ -106,17 +247,20 @@
     }
 
     function restartGame() {
-
         roundStartTime = Date.now();
-
         playerScore = 0;
         botScore = 0;
+        finalScore = 0;
         gameOver = false;
         winnerText = '';
+
+        if (document.getElementById('lbPanel').classList.contains('open')) {
+            updateSideLeaderboard();
+        }
+
         resetPuck('none');
     }
 
-    // Управление мышью и тачем (только на своей половине поля)
     function movePlayer(clientX, clientY) {
         if (gameOver) return;
         const rect = canvas.getBoundingClientRect();
@@ -136,22 +280,33 @@
     }
 
     canvas.addEventListener('mousemove', (e) => movePlayer(e.clientX, e.clientY));
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameOver) {
+            restartGame();
+            return;
+        }
+        movePlayer(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
     canvas.addEventListener('touchmove', (e) => {
         e.preventDefault();
-        movePlayer(e.touches.item(0).clientX, e.touches.item(0).clientY);
+        movePlayer(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: false });
 
     canvas.addEventListener('mousedown', () => {
         if (gameOver) restartGame();
     });
     window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && gameOver) restartGame();
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space' && gameOver) {
+            e.preventDefault();
+            restartGame();
+        }
     });
     // --- ВЕКТОРНАЯ ОТРИСОВКА ---
 
     function drawRink() {
         ctx.save();
-        // Центральная линия
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -159,7 +314,6 @@
         ctx.lineTo(canvas.width, canvas.height / 2);
         ctx.stroke();
 
-        // Центральный круг
         ctx.beginPath();
         ctx.arc(canvas.width / 2, canvas.height / 2, 55, 0, Math.PI * 2);
         ctx.stroke();
@@ -181,24 +335,20 @@
 
     function drawMallet(m) {
         ctx.save();
-        // Тень биты
         ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
         ctx.beginPath();
         ctx.arc(m.x + 3, m.y + 4, m.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        // Внешний круг
         ctx.fillStyle = m.color;
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        // Белый ободок
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 3;
         ctx.stroke();
 
-        // Ручка в центре
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.radius * 0.4, 0, Math.PI * 2);
@@ -224,6 +374,24 @@
 
     // --- ФИЗИКА И ЛОГИКА ---
 
+    function triggerGameOver(playerWon) {
+        if (gameOver) return;
+        gameOver = true;
+        winnerText = playerWon ? 'ВЫ ПОБЕДИЛИ!' : 'ПОБЕДИЛ БОТ!';
+
+        // Расчёт очков: 100 за гол + бонус за победу и сухую разницу
+        finalScore = playerScore * 100 + (playerWon ? 300 + (winScore - botScore) * 50 : 0);
+
+        setTimeout(() => {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
     function checkMalletCollision(mallet) {
         const dx = puck.x - mallet.x;
         const dy = puck.y - mallet.y;
@@ -234,17 +402,20 @@
             const nx = dx / dist;
             const ny = dy / dist;
 
-            // Выталкиваем шайбу, чтобы не застревала
             const overlap = minDist - dist;
             puck.x += nx * overlap;
             puck.y += ny * overlap;
 
-            // Передаем импульс удара
             const hitPower = Math.min(11, Math.hypot(mallet.vx, mallet.vy) * 0.7 + 6.5);
             puck.vx = nx * hitPower + mallet.vx * 0.25;
             puck.vy = ny * hitPower + mallet.vy * 0.25;
 
-            // Ограничение максимальной скорости
+            // Защита от зажатия шайбы у самого края поля
+            if (puck.x <= puck.radius + 4 && puck.vx < 0) puck.vx = Math.abs(puck.vx) + 2;
+            if (puck.x >= canvas.width - puck.radius - 4 && puck.vx > 0) puck.vx = -Math.abs(puck.vx) - 2;
+            if (puck.y <= puck.radius + 4 && puck.vy < 0) puck.vy = Math.abs(puck.vy) + 2;
+            if (puck.y >= canvas.height - puck.radius - 4 && puck.vy > 0) puck.vy = -Math.abs(puck.vy) - 2;
+
             const currentSpeed = Math.hypot(puck.vx, puck.vy);
             if (currentSpeed > puck.maxSpeed) {
                 puck.vx = (puck.vx / currentSpeed) * puck.maxSpeed;
@@ -252,12 +423,11 @@
             }
         }
     }
-
-    function update() {
+    function update(dt) {
         // Фоновый снег
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
-            s.y += s.speed;
+            let s = snow[i];
+            s.y += s.speed * dt;
             if (s.y > canvas.height) {
                 s.y = 0;
                 s.x = Math.random() * canvas.width;
@@ -266,13 +436,40 @@
 
         if (gameOver) return;
 
-        // ИИ бота
+        // Проверка: не застряла ли шайба у верхних/боковых бортов
+        const nearTopOrBottom = puck.y < 55 || puck.y > canvas.height - 55;
+        const nearSide = puck.x < 55 || puck.x > canvas.width - 55;
+        const puckSpeed = Math.hypot(puck.vx, puck.vy);
+
+        if ((nearTopOrBottom && nearSide) || (nearTopOrBottom && puckSpeed < 2.2)) {
+            cornerStuckTimer += dt;
+            if (cornerStuckTimer > 45) {
+                puck.vx = (canvas.width / 2 - puck.x) * 0.04;
+                puck.vy = (canvas.height / 2 - puck.y) * 0.04;
+                botRetreatTimer = 40;
+                cornerStuckTimer = 0;
+            }
+        } else {
+            cornerStuckTimer = 0;
+        }
+
+        if (botRetreatTimer > 0) botRetreatTimer -= dt;
+
+        // Умный ИИ бота (не зажимает шайбу у верхнего борта)
         let targetBotX = canvas.width / 2;
         let targetBotY = 85;
 
-        if (puck.y < canvas.height / 2) {
-            targetBotX = puck.x;
-            targetBotY = Math.min(canvas.height / 2 - bot.radius - 10, puck.y - 10);
+        if (botRetreatTimer > 0) {
+            targetBotX = canvas.width / 2;
+            targetBotY = 95;
+        } else if (puck.y < canvas.height / 2) {
+            if (puck.y < 60) {
+                targetBotX = puck.x < canvas.width / 2 ? puck.x + 45 : puck.x - 45;
+                targetBotY = 85;
+            } else {
+                targetBotX = puck.x;
+                targetBotY = Math.min(canvas.height / 2 - bot.radius - 10, puck.y - 12);
+            }
         }
 
         const prevBotX = bot.x;
@@ -283,7 +480,7 @@
         const distBot = Math.hypot(diffX, diffY);
 
         if (distBot > 1) {
-            const moveStep = Math.min(bot.speed, distBot);
+            const moveStep = Math.min(bot.speed * dt, distBot);
             bot.x += (diffX / distBot) * moveStep;
             bot.y += (diffY / distBot) * moveStep;
         }
@@ -291,14 +488,15 @@
         bot.x = Math.max(bot.radius + 6, Math.min(canvas.width - bot.radius - 6, bot.x));
         bot.y = Math.max(bot.radius + 6, Math.min(canvas.height / 2 - bot.radius, bot.y));
 
-        bot.vx = bot.x - prevBotX;
-        bot.vy = bot.y - prevBotY;
+        bot.vx = (bot.x - prevBotX) / (dt || 1);
+        bot.vy = (bot.y - prevBotY) / (dt || 1);
 
-        // Движение шайбы и легкое трение льда
-        puck.x += puck.vx;
-        puck.y += puck.vy;
-        puck.vx *= 0.994;
-        puck.vy *= 0.994;
+        // Движение шайбы и трение льда
+        puck.x += puck.vx * dt;
+        puck.y += puck.vy * dt;
+        const friction = Math.pow(0.994, dt);
+        puck.vx *= friction;
+        puck.vy *= friction;
 
         // Отскок от левого и правого бортов
         if (puck.x - puck.radius < 0) {
@@ -316,8 +514,7 @@
             if (inGoalX) {
                 playerScore++;
                 if (playerScore >= winScore) {
-                    gameOver = true;
-                    winnerText = 'ВЫ ПОБЕДИЛИ!';
+                    triggerGameOver(true);
                 } else {
                     resetPuck('player');
                 }
@@ -329,8 +526,7 @@
             if (inGoalX) {
                 botScore++;
                 if (botScore >= winScore) {
-                    gameOver = true;
-                    winnerText = 'ПОБЕДИЛ БОТ!';
+                    triggerGameOver(false);
                 } else {
                     resetPuck('bot');
                 }
@@ -344,7 +540,6 @@
         checkMalletCollision(player);
         checkMalletCollision(bot);
 
-        // Сброс инерции игрока после кадра
         player.vx *= 0.5;
         player.vy *= 0.5;
     }
@@ -355,7 +550,7 @@
         // Снег
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
         for (let i = 0; i < snow.length; i++) {
-            let s = snow.at(i);
+            let s = snow[i];
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             ctx.fill();
@@ -378,43 +573,40 @@
 
         // Экран окончания матча
         if (gameOver) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             ctx.fillStyle = playerScore >= winScore ? '#38bdf8' : '#ef4444';
             ctx.font = 'bold 34px Arial';
             ctx.textAlign = 'center';
-            ctx.fillText(winnerText, canvas.width / 2, canvas.height / 2 - 35);
+            ctx.fillText(winnerText, canvas.width / 2, canvas.height / 2 - 45);
 
             ctx.fillStyle = '#ffffff';
             ctx.font = '22px Arial';
-            ctx.fillText(`Счёт: ${playerScore} : ${botScore}`, canvas.width / 2, canvas.height / 2 + 10);
+            ctx.fillText(`Счёт: ${playerScore} : ${botScore}`, canvas.width / 2, canvas.height / 2);
+
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 20px Arial';
+            ctx.fillText(`Очки в рейтинг: ${finalScore}`, canvas.width / 2, canvas.height / 2 + 34);
 
             ctx.font = '16px Arial';
             ctx.fillStyle = '#aaaaaa';
-            ctx.fillText('Кликните или нажмите Пробел для новой игры', canvas.width / 2, canvas.height / 2 + 55);
-
-
-            // Открываем окно рекордов через 0.7 сек после проигрыша
-            setTimeout(() => {
-                if (typeof LeaderboardAPI !== 'undefined') {
-                    const durationSec = (Date.now() - roundStartTime) / 1000;
-                    LeaderboardAPI.showGameOverModal(GAME_ID, playerScore, durationSec);
-                } else {
-                    alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
-                }
-            }, 700);
-
+            ctx.fillText('Кликните или нажмите Пробел для новой игры', canvas.width / 2, canvas.height / 2 + 78);
         }
     }
 
-    function loop() {
-        update();
+    let lastFrameTime = performance.now();
+
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+
+        update(dt);
         draw();
         requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
 </script>
 
 </body>
