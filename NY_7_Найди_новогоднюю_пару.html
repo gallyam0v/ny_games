@@ -178,6 +178,7 @@
     let matchedPairs = 0;
     let lockBoard = false;
     let gameWon = false;
+	let canRestart = false;
 
     function updateSideLeaderboard() {
         if (typeof LeaderboardAPI !== 'undefined') {
@@ -212,6 +213,9 @@
     }
 
     function initGame() {
+		if (!canRestart) return; // Блокируем рестарт, пока не прошло 700 мс
+		canRestart = false;      // Сразу сбрасываем флаг для нового раунда
+
         roundStartTime = Date.now();
 
         cards = [];
@@ -304,6 +308,7 @@
                 setTimeout(() => {
                     gameWon = true;
                     setTimeout(() => {
+						canRestart = true; // Разрешаем рестарт после появления модалки
                         if (typeof LeaderboardAPI !== 'undefined') {
                             LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
                         } else {

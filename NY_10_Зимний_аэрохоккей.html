@@ -171,6 +171,7 @@
     let botScore = 0;
     let finalScore = 0;
     let gameOver = false;
+	let canRestart = false;
     let winnerText = '';
 
     // Таймер защиты от застревания шайбы в углу
@@ -247,6 +248,8 @@
     }
 
     function restartGame() {
+		if (!canRestart) return; // Блокируем рестарт, пока не прошло 700 мс
+		canRestart = false;      // Сразу сбрасываем флаг для нового раунда
         roundStartTime = Date.now();
         playerScore = 0;
         botScore = 0;
@@ -383,6 +386,7 @@
         finalScore = playerScore * 100 + (playerWon ? 300 + (winScore - botScore) * 50 : 0);
 
         setTimeout(() => {
+            canRestart = true; // Разрешаем рестарт после появления модалки
             if (typeof LeaderboardAPI !== 'undefined') {
                 const durationSec = (Date.now() - roundStartTime) / 1000;
                 LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);

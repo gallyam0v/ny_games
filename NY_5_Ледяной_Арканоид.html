@@ -166,6 +166,7 @@
     let score = 0;
     let lives = 3;
     let gameOver = false;
+	let canRestart = false;
     let gameWon = false;
 
     function updateSideLeaderboard() {
@@ -247,6 +248,8 @@
     }
 
     function restartGame() {
+		if (!canRestart) return; // Блокируем рестарт, пока не прошло 700 мс
+		canRestart = false;      // Сразу сбрасываем флаг для нового раунда
         roundStartTime = Date.now();
         score = 0;
         lives = 3;
@@ -371,6 +374,7 @@
         else gameOver = true;
 
         setTimeout(() => {
+            canRestart = true; // Разрешаем рестарт после появления модалки
             if (typeof LeaderboardAPI !== 'undefined') {
                 const durationSec = (Date.now() - roundStartTime) / 1000;
                 LeaderboardAPI.showGameOverModal(GAME_ID, score, durationSec);
