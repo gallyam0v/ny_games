@@ -210,7 +210,7 @@
     }
 
     function initGame() {
-		if (!canRestart) return; // Блокируем рестарт, пока не прошло 700 мс
+		if (gameOver && !canRestart) return; // Блокируем рестарт, пока не прошло 700 мс
 		canRestart = false;      // Сразу сбрасываем флаг для нового раунда
 
         roundStartTime = Date.now();
