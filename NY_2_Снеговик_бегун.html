@@ -167,7 +167,8 @@
     let score = 0;
     let highScore = 0;
     let gameSpeed = 5;
-    let gameOver = false;
+	let gameOver = false;
+	let canRestart = false;
     let spawnTimer = 0;
     let animId = null;
     let lastFrameTime = performance.now();
@@ -259,6 +260,8 @@
     }
 
     function restartGame() {
+		if (!canRestart) return; // Блокируем рестарт, пока не прошло 700 мс
+		canRestart = false;      // Сразу сбрасываем флаг для нового раунда
         roundStartTime = Date.now();
         if (Math.floor(score) > highScore) highScore = Math.floor(score);
         score = 0;
@@ -433,6 +436,7 @@
             ) {
                 gameOver = true;
                 setTimeout(() => {
+					canRestart = true; // Разрешаем рестарт после появления модалки
                     if (typeof LeaderboardAPI !== 'undefined') {
                         const durationSec = (Date.now() - roundStartTime) / 1000;
                         LeaderboardAPI.showGameOverModal(GAME_ID, Math.floor(score), durationSec);
