@@ -1,0 +1,614 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новогодний Игровой Календарь</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: radial-gradient(circle at top, #162642 0%, #09111e 100%);
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 35px 20px 60px;
+            overflow-x: hidden;
+            position: relative;
+        }
+        #snowCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .container {
+            max-width: 1240px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        header h1 {
+            font-size: 2.5rem;
+            color: #ffd166;
+            text-shadow: 0 0 20px rgba(255, 209, 102, 0.4);
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+        header p {
+            font-size: 1.1rem;
+            color: #94a3b8;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 22px;
+        }
+        @media (max-width: 1024px) {
+            .grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 580px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: rgba(20, 35, 60, 0.78);
+            border: 2px solid rgba(56, 189, 248, 0.35);
+            border-radius: 16px;
+            padding: 20px;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(6px);
+        }
+        .card:hover:not(.locked) {
+            transform: translateY(-6px);
+            border-color: #ffd166;
+            box-shadow: 0 12px 28px rgba(255, 209, 102, 0.22);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .game-num {
+            background: #e63946;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 0.85rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        .style-tag {
+            font-size: 0.75rem;
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.15);
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .card h2 {
+            font-size: 1.25rem;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+        .card .desc {
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            line-height: 1.45;
+            margin-bottom: 14px;
+            flex-grow: 1;
+        }
+        .mechanic-box {
+            background: rgba(15, 23, 42, 0.65);
+            border-left: 3px solid #06d6a0;
+            padding: 8px 10px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.82rem;
+            color: #94a3b8;
+        }
+        .mechanic-box strong {
+            color: #06d6a0;
+        }
+        /* Упрощённая блокировка через один класс .locked */
+        .card.locked {
+            cursor: not-allowed;
+			pointer-events: none;
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+        .card.locked .card-content {
+            filter: blur(3px) grayscale(70%);
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        /* Затемнение и сам символ замка 🔒 (через Unicode-код \1F512) */
+        .card.locked::before {
+            content: "\1F512";
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 17, 30, 0.68);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding-bottom: 42px;
+            font-size: 44px;
+            z-index: 2;
+            text-shadow: 0 0 15px rgba(255, 209, 102, 0.5);
+        }
+        /* Надпись под замочком */
+        .card.locked::after {
+            content: "ИГРА ЗАКРЫТА\AСкоро откроется";
+            white-space: pre-wrap;
+            position: absolute;
+            top: 58%;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #ffd166;
+            font-weight: bold;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            z-index: 3;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+        }
+        /* Блок общего рейтинга в стиле карточек портала */
+        .global-lb-card {
+            background: rgba(20, 35, 60, 0.82);
+            border: 2px solid rgba(255, 209, 102, 0.45);
+            border-radius: 16px;
+            padding: 18px 22px;
+            margin-bottom: 34px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 20px rgba(255, 209, 102, 0.12);
+            backdrop-filter: blur(6px);
+        }
+        .global-lb-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .global-lb-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .global-lb-badge {
+            background: linear-gradient(135deg, #ffd166, #f59e0b);
+            color: #09111e;
+            font-weight: 800;
+            font-size: 0.85rem;
+            padding: 5px 12px;
+            border-radius: 20px;
+            box-shadow: 0 2px 8px rgba(255, 209, 102, 0.35);
+        }
+        .global-lb-title {
+            font-size: 1.25rem;
+            color: #ffd166;
+            margin: 0;
+        }
+        .global-lb-subtitle {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        .global-lb-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .lb-btn {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 209, 102, 0.45);
+            color: #ffd166;
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, transform 0.15s;
+        }
+        .lb-btn:hover {
+            background: #ffd166;
+            color: #09111e;
+        }
+        .global-lb-body {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            max-height: 245px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .global-lb-body.collapsed {
+            display: none;
+        }
+        /* Аккуратный скроллбар внутри таблицы */
+        .global-lb-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        .global-lb-body::-webkit-scrollbar-thumb {
+            background: rgba(255, 209, 102, 0.4);
+            border-radius: 3px;
+        }
+        @media (max-width: 580px) {
+            header h1 { font-size: 1.8rem; }
+            .global-lb-card { padding: 14px 16px; }
+            .global-lb-title { font-size: 1.05rem; }
+        }
+
+    </style>
+
+</head>
+<body>
+
+<canvas id="snowCanvas"></canvas>
+
+<div class="container">
+    <header>
+        <h1>НОВОГОДНИЙ ИГРОВОЙ ПОРТАЛ</h1>
+        <p>Коллекция праздничных мини-игр с разными механиками</p>
+    </header>
+
+
+    <!-- Гармоничный блок общего рейтинга -->
+    <section class="global-lb-card">
+        <div class="global-lb-header">
+            <div class="global-lb-title-wrap">
+                <span class="global-lb-badge">🏆 ТОП ИГРОКОВ</span>
+                <div>
+                    <h2 class="global-lb-title">Общий зачёт портала</h2>
+                    <div class="global-lb-subtitle">Сумма очков за все новогодние игры</div>
+                </div>
+            </div>
+            <div class="global-lb-actions">
+                <button class="lb-btn" onclick="refreshGlobalLb()" title="Обновить список">↻ Обновить</button>
+                <button class="lb-btn" id="toggleGlobalLbBtn" onclick="toggleGlobalLb()">Свернуть ▲</button>
+            </div>
+        </div>
+
+        <div class="global-lb-body" id="globalLbBody">
+            <div id="global-leaderboard"></div>
+        </div>
+    </section>
+
+    <script src="leaderboard.js" charset="UTF-8"></script>
+    <script>
+        function refreshGlobalLb() {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                LeaderboardAPI.renderLeaderboard('global', 'global-leaderboard');
+            }
+        }
+
+        function toggleGlobalLb() {
+            const body = document.getElementById('globalLbBody');
+            const btn = document.getElementById('toggleGlobalLbBtn');
+            const isCollapsed = body.classList.toggle('collapsed');
+            btn.textContent = isCollapsed ? 'Развернуть ▼' : 'Свернуть ▲';
+        }
+
+        refreshGlobalLb();
+    </script>
+
+
+
+
+    <div class="grid">
+        <!-- Игра 1 -->
+        <a href="NY_1_Ловец_подарков.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №1</span>
+                    <span class="style-tag">Аркада / Catcher</span>
+                </div>
+                <h2>Ловец подарков</h2>
+                <p class="desc">Управляйте санями Деда Мороза, ловите падающие с неба подарки и уворачивайтесь от угольков.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Горизонтальное перемещение платформы с ускорением темпа.</div>
+            </div>
+        </a>
+
+        <!-- Игра 2 -->
+        <a href="NY_2_Снеговик_бегун.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №2</span>
+                    <span class="style-tag">Раннер / Dino Run</span>
+                </div>
+                <h2>Снеговик-бегун</h2>
+                <p class="desc">Бегите по заснеженной поляне и вовремя перепрыгивайте через пни, костры и ледяные кристаллы.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Бесконечный бег с физикой прыжка и нарастающей скоростью.</div>
+            </div>
+        </a>
+
+        <!-- Игра 3 -->
+        <a href="NY_3_Снежный_тир.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №3</span>
+                    <span class="style-tag">Тир / Shooting Gallery</span>
+                </div>
+                <h2>Снежный тир</h2>
+                <p class="desc">Кидайте снежки в движущиеся новогодние шары на время, собирая бонусные секунды и избегая хлопушек.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Стрельба по подвижным рядам мишеней с упреждением.</div>
+            </div>
+        </a>
+
+        <!-- Игра 4 -->
+        <a href="NY_4_Новогодний_гирляндный_питон.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №4</span>
+                    <span class="style-tag">Классика / Змейка</span>
+                </div>
+                <h2>Гирляндный питон</h2>
+                <p class="desc">Управляйте светящейся гирляндой и собирайте ёлочные шары, чтобы она росла и не запуталась в себе.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Пошаговое движение по сетке с удлинением хвоста.</div>
+            </div>
+        </a>
+        <!-- Игра 5 -->
+        <a href="NY_5_Ледяной_Арканоид.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №5</span>
+                    <span class="style-tag">Арканоид / Breakout</span>
+                </div>
+                <h2>Ледяной Арканоид</h2>
+                <p class="desc">Отбивайте светящийся снежок ледяной платформой, чтобы разбить все праздничные блоки-подарки сверху.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Отражение шара под разными углами и разрушение сетки.</div>
+            </div>
+        </a>
+
+        <!-- Игра 6 -->
+        <a href="NY_6_Полёт_Деда_Мороза.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №6</span>
+                    <span class="style-tag">Полёт / Flappy Bird</span>
+                </div>
+                <h2>Полёт Деда Мороза</h2>
+                <p class="desc">Поддерживайте высоту саней в ночном небе и аккуратно пролетайте в узкие проёмы между ледяными башнями.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Импульсные взмахи против постоянной гравитации.</div>
+            </div>
+        </a>
+
+        <!-- Игра 7 -->
+        <a href="NY_7_Найди_новогоднюю_пару.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №7</span>
+                    <span class="style-tag">Память / Memory</span>
+                </div>
+                <h2>Найди новогоднюю пару</h2>
+                <p class="desc">Переворачивайте праздничные карточки и открывайте все 8 пар одинаковых зимних рисунков за минимум ходов.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Запоминание позиций и поиск совпадений на поле 4×4.</div>
+            </div>
+        </a>
+
+        <!-- Игра 8 -->
+        <a href="NY_8_Защита_Северного_полюса.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №8</span>
+                    <span class="style-tag">Шутер / Space Invaders</span>
+                </div>
+                <h2>Защита Северного полюса</h2>
+                <p class="desc">Отбивайте из снежной пушки атаку строя злых снеговиков, прячась от их сосулек за ледяными щитами.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Уничтожение наступающих волн врагов с укрытиями.</div>
+            </div>
+        </a>
+
+        <!-- Игра 9 -->
+        <a href="NY_9_Башня_из_подарков.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №9</span>
+                    <span class="style-tag">Тайминг / Tower Bloxx</span>
+                </div>
+                <h2>Башня из подарков</h2>
+                <p class="desc">Вовремя сбрасывайте раскачивающийся на тросе подарок ровно на предыдущий, чтобы построить башню до неба.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Точный расчёт времени сброса с обрезкой краёв.</div>
+            </div>
+        </a>
+
+        <!-- Игра 10 -->
+        <a href="NY_10_Зимний_аэрохоккей.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №10</span>
+                    <span class="style-tag">Дуэль / Аэрохоккей</span>
+                </div>
+                <h2>Зимний аэрохоккей</h2>
+                <p class="desc">Сразитесь против Ледяного бота на заснеженном катке и забейте 7 шайб-снежинок в ворота соперника.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Физика упругих ударов с передачей импульса биты.</div>
+            </div>
+        </a>
+
+        <!-- Игра 11 -->
+        <a href="NY_11_Новогодние_самоцветы.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №11</span>
+                    <span class="style-tag">Головоломка / Три в ряд</span>
+                </div>
+                <h2>Новогодние самоцветы</h2>
+                <p class="desc">Меняйте местами соседние ёлочные игрушки на поле 7×7, чтобы собирать линии из трёх и более элементов.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Перестановка фишек на сетке с каскадными комбо.</div>
+            </div>
+        </a>
+        <!-- Игра 12 -->
+        <a href="NY_12_Озорные_эльфы_в_сугробах.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №12</span>
+                    <span class="style-tag">Реакция / Whac-A-Mole</span>
+                </div>
+                <h2>Озорные эльфы в сугробах</h2>
+                <p class="desc">Ловите выскакивающих из снежных лунок эльфов и золотых снеговиков на время, не задевая хлопушки.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Быстрые клики по появляющимся целям на сетке 3×3.</div>
+            </div>
+        </a>
+
+        <!-- Игра 13 -->
+        <a href="NY_13_Снежная_рогатка.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №13</span>
+                    <span class="style-tag">Баллистика / Angry Birds</span>
+                </div>
+                <h2>Снежная рогатка</h2>
+                <p class="desc">Натягивайте новогоднюю рогатку и запускайте большие снежки по параболе, чтобы разрушить ледяную крепость.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Расчёт траектории броска с учётом гравитации.</div>
+            </div>
+        </a>
+
+        <!-- Игра 14 -->
+        <a href="NY_14_Заснеженный_лабиринт.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №14</span>
+                    <span class="style-tag">Поиск пути / Лабиринт</span>
+                </div>
+                <h2>Заснеженный лабиринт</h2>
+                <p class="desc">Проведите заблудившегося эльфа через процедурный ледяной лабиринт к подарку, собирая бонусные снежинки.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Навигация по генерируемому лабиринту на время.</div>
+            </div>
+        </a>
+
+        <!-- Игра 15 -->
+        <a href="NY_15_Огни_волшебной_гирлянды.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №15</span>
+                    <span class="style-tag">Ритм-память / Simon Says</span>
+                </div>
+                <h2>Огни волшебной гирлянды</h2>
+                <p class="desc">Запоминайте последовательность загорающихся цветных шаров и повторяйте новогоднюю мелодию по нотам.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Воспроизведение удлиняющихся аудио-световых цепочек.</div>
+            </div>
+        </a>
+
+        <!-- Игра 16 (ПРИМЕР ЗАГЛУШКИ С ЗАМОЧКОМ — уберите класс locked и блок lock-overlay, чтобы открыть) -->
+        <a href="NY_16_Оленья_упряжка.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №16</span>
+                    <span class="style-tag">Гонки / Lane Runner</span>
+                </div>
+                <h2>Оленья упряжка</h2>
+                <p class="desc">Мчитесь по трём заснеженным дорожкам, объезжая ёлки и сугробы, и собирайте золотые подарки.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Перестроение между полосами с ускорением.</div>
+            </div>
+        </a>
+
+        <!-- Игра 17 -->
+        <a href="NY_17_Гринч_охотник_за_подарками.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №17</span>
+                    <span class="style-tag">Стелс / Stealth Arcade</span>
+                </div>
+                <h2>Гринч охотник за подарками</h2>
+                <p class="desc">Проберитесь в роли Гринча в дома Ктограда, вынесите подарки и ёлки, избегая фонариков и маскируясь под ёлку.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Скрытное передвижение с маскировкой и бонусом за скорость.</div>
+            </div>
+        </a>
+
+        <!-- Игра 18 -->
+        <a href="NY_18_Побег_из_Ктограда.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №18</span>
+                    <span class="style-tag">Платформер / Parkour</span>
+                </div>
+                <h2>Побег из Ктограда</h2>
+                <p class="desc">Выбирайтесь в роли Гринча по крышам города, скользите по гирляндам, взлетайте на паре из труб и отвлекайте псов обезьянками.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Платформер по крышам с зиплайнами, потоками пара и гаджетами.</div>
+            </div>
+        </a>
+
+        <!-- Игра 19 -->
+        <a href="NY_19_Карта_мародеров.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №19</span>
+                    <span class="style-tag">Стелс / Карта Мародёров</span>
+                </div>
+                <h2>Карта Мародёров</h2>
+                <p class="desc">Прокрадитесь в роли Гарри Поттера по 5 этажам ночного Хогвартса, соберите 7 артефактов под Мантией-невидимкой и обойдите патрули.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Отслеживание шагов на пергаменте с Мантией и хлопушками.</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<script>
+    // Фоновый снегопад на странице
+    const canvas = document.getElementById('snowCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const flakes = new Array();
+    for (let i = 0; i < 80; i++) {
+        flakes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.5 + 1,
+            speed: Math.random() * 1 + 0.4,
+            drift: Math.random() * 0.6 - 0.3
+        });
+    }
+
+    function animateSnow() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+
+        for (let i = 0; i < flakes.length; i++) {
+            let f = flakes.at(i);
+            f.y += f.speed;
+            f.x += f.drift;
+
+            if (f.y > canvas.height) {
+                f.y = -5;
+                f.x = Math.random() * canvas.width;
+            }
+            if (f.x > canvas.width) f.x = 0;
+            if (f.x < 0) f.x = canvas.width;
+
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        requestAnimationFrame(animateSnow);
+    }
+
+    animateSnow();
+	
+	// Запрет перехода по закрытым карточкам
+    document.querySelectorAll('.card.locked').forEach(card => {
+        card.addEventListener('click', (e) => e.preventDefault());
+    });
+
+</script>
+
+</body>
+</html>
