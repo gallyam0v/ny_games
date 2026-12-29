@@ -1,0 +1,1488 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Игра 19: Карта Мародёров — Ночной Хогвартс</title>
+<style>
+  @import url('https://googleapis.com');
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background-color: #2c2218;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    color: #3b2616;
+  }
+
+  #parchment-bg {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, #f4e7ce 0%, #dfc79d 70%, #b89768 100%);
+    z-index: 0;
+  }
+
+  #parchment-noise {
+    position: fixed;
+    inset: 0;
+    opacity: 0.35;
+    pointer-events: none;
+    z-index: 1;
+    filter: url(#paper-texture);
+  }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    display: block;
+  }
+
+  .parchment-nav-btn {
+    position: fixed;
+    top: 10px;
+    z-index: 1000;
+    background: rgba(244, 231, 206, 0.92);
+    border: 1.5px solid #5c3a21;
+    border-radius: 4px;
+    color: #4a120e;
+    padding: 4px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(44, 34, 24, 0.25);
+    transition: background 0.2s, color 0.2s;
+  }
+  .parchment-nav-btn:hover { background: #4a120e; color: #f4e7ce; }
+  .menu-back-btn { left: 16px; }
+  .lb-toggle-btn { right: 16px; }
+
+  .leaderboard-panel {
+    position: fixed;
+    top: 44px;
+    right: 16px;
+    z-index: 1000;
+    width: 290px;
+    max-width: calc(100vw - 32px);
+    background: radial-gradient(circle, #f6ebd4 0%, #dfc699 100%);
+    border: 2px solid #4a2e19;
+    outline: 1px solid #4a2e19;
+    outline-offset: -4px;
+    border-radius: 4px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    padding: 14px;
+    color: #3b2616;
+    display: none;
+    flex-direction: column;
+    max-height: 70vh;
+  }
+  .leaderboard-panel.open { display: flex; }
+  .leaderboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #5c3a21;
+  }
+  .leaderboard-title { margin: 0; font-size: 17px; color: #4a120e; }
+  .refresh-btn {
+    background: #4a120e;
+    border: 1px solid #2b0907;
+    color: #f4e7ce;
+    border-radius: 3px;
+    padding: 3px 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #side-leaderboard-list { overflow-y: auto; flex: 1; min-height: 120px; }
+
+  #hud {
+    position: fixed;
+    top: 44px;
+    left: 16px;
+    right: 16px;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.4);
+  }
+
+  .hud-box {
+    background: rgba(244, 231, 206, 0.88);
+    border: 1.5px solid #5c3a21;
+    border-radius: 4px;
+    padding: 6px 12px;
+    box-shadow: 0 2px 8px rgba(44, 34, 24, 0.25);
+  }
+
+  .hud-title { font-size: 17px; font-weight: 700; letter-spacing: 0.4px; margin: 0; }
+  .hud-sub { font-size: 14px; font-style: italic; margin: 2px 0 0 0; color: #5e1914; }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(36, 25, 16, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .scroll-card {
+    max-width: 500px;
+    width: 100%;
+    background: radial-gradient(circle, #f6ebd4 0%, #dfc699 100%);
+    border: 2px solid #4a2e19;
+    outline: 1px solid #4a2e19;
+    outline-offset: -6px;
+    padding: 26px 22px;
+    text-align: center;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+  }
+
+  .scroll-card h1 {
+    font-size: 27px;
+    margin: 0 0 10px 0;
+    color: #4a120e;
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+  }
+
+  .scroll-card p { font-size: 16px; line-height: 1.45; margin: 9px 0; }
+
+  .ink-btn {
+    margin-top: 14px;
+    background: #4a120e;
+    color: #f4e7ce;
+    border: 1px solid #2b0907;
+    padding: 10px 22px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.6px;
+  }
+  .ink-btn:hover { background: #6b1b15; }
+
+  #mobile-controls {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(3, 46px);
+    gap: 4px;
+    pointer-events: auto;
+  }
+
+  .ctrl-btn {
+    background: rgba(244, 231, 206, 0.82);
+    border: 1.5px solid #4a2e19;
+    border-radius: 50%;
+    color: #3b2616;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .ctrl-btn:active, .ctrl-btn.active { background: #4a2e19; color: #f4e7ce; }
+
+  .action-btns { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+  .action-pill { padding: 10px 15px; border-radius: 24px; font-size: 14px; min-width: 145px; }
+
+  @media (min-width: 850px) {
+    #mobile-controls { opacity: 0.5; }
+    #mobile-controls:hover { opacity: 0.96; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="paper-texture">
+    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="5" result="noise" />
+    <feDiffuseLighting in="noise" lighting-color="#fff8eb" surfaceScale="1.6">
+      <feDistantLight azimuth="45" elevation="60" />
+    </feDiffuseLighting>
+  </filter>
+</svg>
+
+<div id="parchment-bg"></div>
+<div id="parchment-noise"></div>
+<canvas id="gameCanvas"></canvas>
+
+<a href="index.html" class="parchment-nav-btn menu-back-btn">← В меню</a>
+<button class="parchment-nav-btn lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">&#127942; Рекорды</button>
+
+<div class="leaderboard-panel" id="lbPanel">
+  <div class="leaderboard-header">
+    <h3 class="leaderboard-title">Топ-15 мародёров</h3>
+    <div style="display: flex; gap: 6px;">
+      <button class="refresh-btn" onclick="updateSideLeaderboard()">↻</button>
+      <button class="refresh-btn" onclick="toggleLeaderboard()">✕</button>
+    </div>
+  </div>
+  <div id="side-leaderboard-list"></div>
+</div>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="hud-title" id="floor-name">Этаж 1: Главный холл</div>
+    <div class="hud-sub" id="items-status">Артефакты: 0 / 7 | Очки: 0</div>
+  </div>
+  <div class="hud-box" style="text-align: right;">
+    <div class="hud-title" id="mode-status">Люмос | Время этажа: 90 с</div>
+    <div class="hud-sub" id="hint-text">WASD — шаг | Пробел — Карта | E — Мантия | F — Лестница | Q — Хлопушка</div>
+  </div>
+</div>
+
+<div id="mobile-controls">
+  <div class="dpad">
+    <div></div><button class="ctrl-btn" data-key="ArrowUp">▲</button><div></div>
+    <button class="ctrl-btn" data-key="ArrowLeft">◀</button><div></div><button class="ctrl-btn" data-key="ArrowRight">▶</button>
+    <div></div><button class="ctrl-btn" data-key="ArrowDown">▼</button><div></div>
+  </div>
+  <div class="action-btns">
+    <button class="ctrl-btn action-pill" id="btn-stairs">Лестница (F)</button>
+    <button class="ctrl-btn action-pill" id="btn-cloak">Мантия-невидимка (E)</button>
+    <button class="ctrl-btn action-pill" id="btn-map">Карта (Пробел)</button>
+    <button class="ctrl-btn action-pill" id="btn-firecracker">Хлопушка (Q)</button>
+  </div>
+
+</div>
+
+<div class="overlay" id="start-screen">
+  <div class="scroll-card">
+    <h1>Карта Мародёров</h1>
+    <p><em>«Господа Лунатик, Бродяга, Сохатый и Хвост с гордостью представляют...»</em></p>
+    <p>Соберите <strong>7 волшебных артефактов</strong> на 5 этажах Хогвартса (Учебник Принца-Полукровки, Феликс Фелицис, Дневник Реддла, Маховик времени, Снитч, Записку Дамблдора и Меч Гриффиндора) и выйдите к <strong>Портрету Полной Дамы</strong> на 4-м этаже.</p>
+    <p style="font-size: 14px; color: #5c3a21;">
+      <strong>E</strong> — надеть / снять <strong>Мантию-невидимку</strong> (делает невидимым, но сильно замедляет шаг).<br>
+      <strong>Пробел</strong> — раскрыть Карту Мародёров (видно весь этаж, но враги чуют магию).<br>
+      <strong>Q</strong> — бросить хлопушку, чтобы отвлечь охрану. По лестницам переход автоматический!
+    </p>
+    <button class="ink-btn" id="start-btn">Торжественно клянусь, что замышляю только шалость</button>
+  </div>
+</div>
+
+<div class="overlay" id="end-screen" style="display:none;">
+  <div class="scroll-card">
+    <h1 id="end-title">Шалость удалась!</h1>
+    <p id="end-desc">Вы успешно вернулись в гостиную.</p>
+    <button class="ink-btn" id="restart-btn">Свернуть карту и начать заново</button>
+  </div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
+
+<script>
+const GAME_ID = 'game_19';
+let roundStartTime = Date.now();
+
+function updateSideLeaderboard() {
+  if (typeof LeaderboardAPI !== 'undefined') {
+    LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+  }
+}
+
+function toggleLeaderboard() {
+  const panel = document.getElementById('lbPanel');
+  const isOpen = panel.classList.toggle('open');
+  if (isOpen) updateSideLeaderboard();
+}
+
+const TILE_SIZE = 44;
+const MAP_COLS = 24;
+const MAP_ROWS = 18;
+
+// '#' - стена (1), '.' - пол (0), 'U' - лестница вверх (3), 'D' - лестница вниз (4), 'E' - выход Полной Дамы (5)
+const RAW_FLOORS = [
+  {
+    name: "Этаж 0: Подземелья Слизерина",
+    rows: [
+      "########################",
+      "#......#...............#",
+      "#......#....#######....#",
+      "#...........#.....#....#",
+      "######.#....#.....#....#",
+      "#......#.......#.......#",
+      "#.##########.###.#######",
+      "#..........#.....#.....#",
+      "#.####.###.#####.#.###.#",
+      "#.#....#.........#...#.#",
+      "#.#.####.#########.#.#.#",
+      "#.#......#.........#.#.#",
+      "#.########.#########.#.#",
+      "#..........#.........#.#",
+      "#.##########.#########.#",
+      "#....................U.#",
+      "#......................#",
+      "########################"
+    ],
+    labels: [
+      { x: 4, y: 2, text: "Кабинет зельеварения" },
+      { x: 15, y: 3, text: "Кладовая ингредиентов" },
+      { x: 20, y: 15, text: "Наверх в Холл" }
+    ]
+  },
+  {
+    name: "Этаж 1: Главный холл и Большой зал",
+    rows: [
+      "########################",
+      "#.U....#...............#",
+      "#......#....#######....#",
+      "#.####......#.....#....#",
+      "#.#..#.#....#.....#....#",
+      "#.#..#........###......#",
+      "#.#..#######..#.#..#####",
+      "#..........#..#.#......#",
+      "#.########.#..#.#..###.#",
+      "#.#........#.......#...#",
+      "#.#.########.#######.#.#",
+      "#.#..........#.......#.#",
+      "#.############.#######.#",
+      "#..............#.......#",
+      "#.##############.#####.#",
+      "#....................D.#",
+      "#......................#",
+      "########################"
+    ],
+    labels: [
+      { x: 11, y: 8, text: "Большой зал" },
+      { x: 2, y: 1, text: "Наверх в Библиотеку" },
+      { x: 20, y: 16, text: "Вниз в Подземелья" }
+    ]
+  },
+  {
+    name: "Этаж 2: Библиотека (Запретная секция)",
+    rows: [
+      "########################",
+      "#.D....#............U..#",
+      "#......#....#######....#",
+      "#.####.#....#.....#....#",
+      "#.#..#......#.....#....#",
+      "#.#..#######...#.......#",
+      "#..........#...#.#######",
+      "#.########.#...#.......#",
+      "#.#......#.....#######.#",
+      "#.#.####.#####.#.....#.#",
+      "#.#.#..#.......#.....#.#",
+      "#.#.#..#####.#.#.....#.#",
+      "#.#..........#.........#",
+      "#.############.#########",
+      "#......................#",
+      "#......................#",
+      "#......................#",
+      "########################"
+    ],
+    labels: [
+      { x: 11, y: 11, text: "Запретная секция" },
+      { x: 2, y: 1, text: "Вниз в Холл" },
+      { x: 20, y: 1, text: "В Астрономическую башню" }
+    ]
+  },
+  {
+    name: "Этаж 3: Астрономическая башня",
+    rows: [
+      "########################",
+      "#.D..................U.#",
+      "#.######.######.######.#",
+      "#.#....#.#....#.#....#.#",
+      "#.#.##.#.#.##.#.#.##.#.#",
+      "#......#......#......#.#",
+      "#.####.########.####.#.#",
+      "#.#................#...#",
+      "#.#.##############.###.#",
+      "#.#.#............#.....#",
+      "#...#.##########.#####.#",
+      "#.###.#........#.......#",
+      "#.....#.######.#######.#",
+      "#.#####.#....#.........#",
+      "#.......#.##.#########.#",
+      "#.#######..............#",
+      "#......................#",
+      "########################"
+    ],
+    labels: [
+      { x: 11, y: 10, text: "Телескопы и карты звёзд" },
+      { x: 2, y: 1, text: "Вниз в Библиотеку" },
+      { x: 21, y: 1, text: "В Башню Гриффиндора" }
+    ]
+  },
+  {
+    name: "Этаж 4: Башня Гриффиндора",
+    rows: [
+      "########################",
+      "#.D........#........E..#",
+      "#.########.#.#########.#",
+      "#.#......#.#.#.......#.#",
+      "#.#.####.#...#.#####.#.#",
+      "#.#.#..#.#####.#...#.#.#",
+      "#...#..#.......#.#.#...#",
+      "#.###..#########.#.###.#",
+      "#................#.....#",
+      "#.################.###.#",
+      "#.#..............#...#.#",
+      "#.#.############.###.#.#",
+      "#.#.#..........#.....#.#",
+      "#...#.########.#######.#",
+      "#.###.#......#.........#",
+      "#.....######.#########.#",
+      "#......................#",
+      "########################"
+    ],
+    labels: [
+      { x: 20, y: 1, text: "Портрет Полной Дамы (Выход)" },
+      { x: 11, y: 12, text: "Тайник факультета" },
+      { x: 2, y: 1, text: "Вниз в Астрономическую" }
+    ]
+  }
+];
+
+const CHAR_TO_TILE = { '.': 0, '#': 1, 'U': 3, 'D': 4, 'E': 5 };
+let FLOORS = [];
+let RELICS = [];
+let CRACKERS = [];
+let ENEMIES = [];
+
+function initWorldData() {
+  FLOORS = RAW_FLOORS.map(f => ({
+    name: f.name,
+    labels: f.labels,
+    grid: f.rows.map(row => row.split('').map(ch => CHAR_TO_TILE[ch] !== undefined ? CHAR_TO_TILE[ch] : 0))
+  }));
+
+  RELICS = [
+    { id: 0, floor: 0, x: 3.5, y: 2.5, name: "Учебник Принца-Полукровки", collected: false },
+    { id: 1, floor: 0, x: 15.5, y: 4.5, name: "Зелье Феликс Фелицис", collected: false },
+    { id: 2, floor: 1, x: 15.5, y: 4.5, name: "Записка от Дамблдора", collected: false },
+    { id: 3, floor: 1, x: 19.5, y: 7.5, name: "Золотой Снитч", collected: false },
+    { id: 4, floor: 2, x: 11.5, y: 10.5, name: "Дневник Тома Реддла", collected: false },
+    { id: 5, floor: 3, x: 11.5, y: 11.5, name: "Маховик времени", collected: false },
+    { id: 6, floor: 4, x: 11.5, y: 12.5, name: "Меч Гриффиндора", collected: false }
+  ];
+
+  CRACKERS = [
+    { floor: 0, x: 6.5, y: 13.5, taken: false },
+    { floor: 2, x: 18.5, y: 12.5, taken: false },
+    { floor: 3, x: 12.5, y: 15.5, taken: false }
+  ];
+
+  ENEMIES = [
+    {
+      // Этаж 0: свободный широкий маршрут по центральным и нижним коридорам (вдали от лестницы в 21, 15)
+      name: "Северус Снегг", floor: 0, x: 19.5, y: 3.5, speed: 1.65, hearing: 160, vision: 145, ghost: false, angle: 1.57,
+      waypoints: [
+        {x: 19.5, y: 3.5},
+        {x: 19.5, y: 5.5},
+        {x: 11.5, y: 5.5},
+        {x: 11.5, y: 11.5},
+        {x: 19.5, y: 11.5},
+        {x: 19.5, y: 5.5}
+      ],
+      wpIndex: 0, dirSign: 1, wanderTimer: 4, alertTimer: 0, targetX: null, targetY: null, stepPhase: 0, footprints: [], stepSide: 1
+    },
+
+    {
+      // Этаж 1: лестницы в (2, 1) и (21, 15) — Филч ходит по широкому внутреннему периметру
+      name: "Аргус Филч", floor: 1, x: 7.5, y: 5.5, speed: 1.45, hearing: 140, vision: 135, ghost: false, angle: 0,
+      waypoints: [{x:7.5,y:5.5}, {x:18.5,y:5.5}, {x:18.5,y:11.5}, {x:7.5,y:11.5}],
+      wpIndex: 0, dirSign: 1, wanderTimer: 5, alertTimer: 0, targetX: null, targetY: null, stepPhase: 0, footprints: [], stepSide: 1
+    },
+    {
+      // Этаж 1: Миссис Норрис патрулирует левый и нижний периметр вдали от обеих лестниц
+      name: "Миссис Норрис", floor: 1, x: 14.5, y: 13.5, speed: 1.85, hearing: 230, vision: 120, ghost: false, angle: 3.14,
+      waypoints: [{x:14.5,y:13.5}, {x:2.5,y:13.5}, {x:2.5,y:7.5}, {x:11.5,y:7.5}],
+      wpIndex: 0, dirSign: -1, wanderTimer: 3.5, alertTimer: 0, targetX: null, targetY: null, stepPhase: 0, footprints: [], stepSide: 1
+    },
+    {
+      // Этаж 2: свободный маршрут по нижнему и левому/правому коридорам (вдали от лестниц в 2,1 и 20,1)
+      name: "Мадам Пинс", floor: 2, x: 19.5, y: 14.5, speed: 1.55, hearing: 155, vision: 140, ghost: false, angle: 3.14,
+      waypoints: [
+        {x: 19.5, y: 14.5},
+        {x: 2.5,  y: 14.5},
+        {x: 2.5,  y: 6.5},
+        {x: 10.5, y: 6.5},
+        {x: 10.5, y: 12.5},
+        {x: 2.5,  y: 12.5},
+        {x: 2.5,  y: 14.5}
+      ],
+      wpIndex: 0, dirSign: 1, wanderTimer: 4.5, alertTimer: 0, targetX: null, targetY: null, stepPhase: 0, footprints: [], stepSide: 1
+    },
+
+    {
+      // Этаж 3: лестницы сверху в (2, 1) и (21, 1) — Ник летает по периметру нижней и средней части этажа
+      name: "Почти Безголовый Ник", floor: 3, x: 19.5, y: 6.5, speed: 1.35, hearing: 170, vision: 130, ghost: true, angle: 0,
+      waypoints: [{x:19.5,y:6.5}, {x:19.5,y:15.5}, {x:3.5,y:15.5}, {x:3.5,y:6.5}],
+      wpIndex: 0, dirSign: 1, wanderTimer: 4, alertTimer: 0, targetX: null, targetY: null, stepPhase: 0, footprints: [], stepSide: 1
+    },
+    {
+      // Этаж 4: лестница в (2, 1) и выход в (20, 1) — Пивз летает по периметру нижней и центральной части
+      name: "Полтергейст Пивз", floor: 4, x: 18.5, y: 6.5, speed: 1.4, hearing: 200, vision: 125, ghost: true, angle: 0,
+      waypoints: [{x:18.5,y:6.5}, {x:18.5,y:15.5}, {x:3.5,y:15.5}, {x:3.5,y:7.5}],
+      wpIndex: 0, dirSign: 1, wanderTimer: 3.5, alertTimer: 0, targetX: null, targetY: null, stepPhase: 0, footprints: [], stepSide: 1
+    }
+  ];
+
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = 'START';
+let mapOpen = false;
+let lastTime = 0;
+let score = 0;
+let floorTimeLeft = 90;
+let stairCooldown = 0;
+
+const player = {
+  floor: 1,
+  x: 11.5,
+  y: 16.2,
+  radius: 0.28,
+  baseSpeed: 3.2,
+  angle: -Math.PI / 2,
+  stepPhase: 0,
+  footprints: [],
+  cloaked: false,
+  crackers: 2,
+  stepSide: 1
+};
+
+let noiseWaves = [];
+let floatingTexts = [];
+const keys = {};
+
+let inkReveal = 0; // Анимация проявления (0 -> 1) и исчезновения (1 -> 0) чернил
+let inkClosing = false;
+
+// Звуковая атмосфера пергамента и шагов (Web Audio API без внешних файлов)
+const SoundFX = {
+  ctx: null,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  playRustle() {
+    this.init();
+    if (!this.ctx) return;
+    const dur = 0.22;
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1100;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+    src.start();
+  },
+  playStep(isCreak) {
+    this.init();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = isCreak ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isCreak ? 290 : 95, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(isCreak ? 160 : 40, this.ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(isCreak ? 0.06 : 0.05, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(); osc.stop(this.ctx.currentTime + 0.08);
+  },
+  playChime() {
+    this.init();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(580, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, this.ctx.currentTime + 0.25);
+    gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(); osc.stop(this.ctx.currentTime + 0.25);
+  }
+};
+
+function startNewRun() {
+  inkReveal = 0.05;
+  inkClosing = false;
+  SoundFX.playRustle();
+
+  initWorldData();
+  roundStartTime = Date.now();
+  score = 0;
+  floorTimeLeft = 90;
+  stairCooldown = 0;
+  mapOpen = false;
+  player.floor = 1;
+  player.x = 11.5;
+  player.y = 16.2;
+  player.footprints = [];
+  player.cloaked = false;
+  player.crackers = 2;
+  noiseWaves = [];
+  floatingTexts = [];
+  document.getElementById('end-screen').style.display = 'none';
+  gameState = 'PLAYING';
+  if (document.getElementById('lbPanel').classList.contains('open')) {
+    updateSideLeaderboard();
+  }
+  updateHUD();
+}
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  keys[e.code] = true;
+  if (e.code === 'Space' && gameState === 'PLAYING' && !e.repeat) {
+    e.preventDefault();
+    toggleMap();
+  }
+  if (e.code === 'KeyE' && gameState === 'PLAYING' && !e.repeat) {
+    toggleCloak();
+  }
+  if (e.code === 'KeyF' && gameState === 'PLAYING' && !e.repeat) {
+    useStairsOrExit();
+  }
+  if (e.code === 'KeyQ' && gameState === 'PLAYING' && !e.repeat) {
+    throwFirecracker();
+  }
+});
+
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
+
+const ctrlBtns = document.querySelectorAll('.ctrl-btn[data-key]');
+for (let i = 0; i < ctrlBtns.length; i++) {
+  const btn = ctrlBtns[i];
+  const k = btn.dataset.key;
+  const press = e => { e.preventDefault(); keys[k] = true; btn.classList.add('active'); };
+  const release = e => { e.preventDefault(); keys[k] = false; btn.classList.remove('active'); };
+  btn.addEventListener('touchstart', press, { passive: false });
+  btn.addEventListener('touchend', release);
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('mouseup', release);
+}
+
+document.getElementById('btn-map').addEventListener('click', () => {
+  if (gameState === 'PLAYING') toggleMap();
+});
+document.getElementById('btn-cloak').addEventListener('click', () => {
+  if (gameState === 'PLAYING') toggleCloak();
+});
+document.getElementById('btn-firecracker').addEventListener('click', () => {
+  if (gameState === 'PLAYING') throwFirecracker();
+});
+
+document.getElementById('btn-stairs').addEventListener('click', () => {
+  if (gameState === 'PLAYING') useStairsOrExit();
+});
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('start-screen').style.display = 'none';
+  startNewRun();
+});
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+  startNewRun();
+});
+
+function toggleMap() {
+  mapOpen = !mapOpen;
+  SoundFX.playRustle();
+  if (mapOpen && player.cloaked) {
+    player.cloaked = false;
+    addFloatingText(player.x, player.y, 'Мантия снята для чтения Карты');
+  }
+  updateHUD();
+}
+
+
+function toggleCloak() {
+  player.cloaked = !player.cloaked;
+  if (player.cloaked) {
+    mapOpen = false;
+    addFloatingText(player.x, player.y, 'Мантия-невидимка надета (шаг замедлен)');
+  } else {
+    addFloatingText(player.x, player.y, 'Мантия снята');
+  }
+  updateHUD();
+}
+
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({ x: x, y: y, text: text, color: color || '#4a120e', life: 2.2 });
+}
+
+function updateHUD() {
+  let collected = 0;
+  for (let i = 0; i < RELICS.length; i++) {
+    if (RELICS[i].collected) collected++;
+  }
+  document.getElementById('floor-name').textContent = FLOORS[player.floor].name;
+  document.getElementById('items-status').textContent = `Артефакты: ${collected} / ${RELICS.length} | Очки: ${Math.floor(score)} | Хлопушки: ${player.crackers}`;
+
+  const modeLabel = mapOpen
+    ? 'Карта Мародёров'
+    : (player.cloaked ? 'Мантия-невидимка' : 'Люмос');
+  document.getElementById('mode-status').textContent = `${modeLabel} | Время этажа: ${Math.ceil(floorTimeLeft)} с`;
+}
+
+function isWalkable(floorIdx, tx, ty, isGhost) {
+  const col = Math.floor(tx);
+  const row = Math.floor(ty);
+  if (col < 0 || row < 0 || col >= MAP_COLS || row >= MAP_ROWS) return false;
+  if (isGhost) return true;
+  const tile = FLOORS[floorIdx].grid[row][col];
+  return tile !== 1;
+}
+
+function canMoveTo(floorIdx, nx, ny, r, isGhost) {
+  return isWalkable(floorIdx, nx - r, ny - r, isGhost) &&
+         isWalkable(floorIdx, nx + r, ny - r, isGhost) &&
+         isWalkable(floorIdx, nx - r, ny + r, isGhost) &&
+         isWalkable(floorIdx, nx + r, ny + r, isGhost);
+}
+
+function hasLineOfSight(floorIdx, x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.ceil(dist * 5);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const cx = Math.floor(x1 + (x2 - x1) * t);
+    const cy = Math.floor(y1 + (y2 - y1) * t);
+    if (FLOORS[floorIdx].grid[cy] && FLOORS[floorIdx].grid[cy][cx] === 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function throwFirecracker() {
+  if (player.crackers <= 0) {
+    addFloatingText(player.x, player.y, 'Хлопушки закончились!');
+    return;
+  }
+  player.crackers--;
+  const tx = player.x + Math.cos(player.angle) * 2.2;
+  const ty = player.y + Math.sin(player.angle) * 2.2;
+  const fx = isWalkable(player.floor, tx, ty, false) ? tx : player.x;
+  const fy = isWalkable(player.floor, tx, ty, false) ? ty : player.y;
+
+  noiseWaves.push({
+    floor: player.floor,
+    x: fx * TILE_SIZE,
+    y: fy * TILE_SIZE,
+    r: 10,
+    maxR: 340,
+    alpha: 0.95,
+    decoy: true
+  });
+  addFloatingText(fx, fy, 'БАБАХ! (Отвлечение)', '#b91c1c');
+  updateHUD();
+}
+
+function useStairsOrExit() {
+  const px = Math.floor(player.x);
+  const py = Math.floor(player.y);
+  const curTile = FLOORS[player.floor].grid[py][px];
+
+  if (curTile === 3 && player.floor < FLOORS.length - 1) {
+    score += Math.round(floorTimeLeft * 2);
+    player.floor++;
+    player.footprints = [];
+    floorTimeLeft = 90;
+    addFloatingText(player.x, player.y, 'Подъём по лестнице...');
+    updateHUD();
+    return;
+  }
+  if (curTile === 4 && player.floor > 0) {
+    score += Math.round(floorTimeLeft * 2);
+    player.floor--;
+    player.footprints = [];
+    floorTimeLeft = 90;
+    addFloatingText(player.x, player.y, 'Спуск по лестнице...');
+    updateHUD();
+    return;
+  }
+  if (curTile === 5) {
+    let collected = 0;
+    for (let i = 0; i < RELICS.length; i++) {
+      if (RELICS[i].collected) collected++;
+    }
+    if (collected === RELICS.length) {
+      endGame(true, '');
+    } else {
+      addFloatingText(player.x, player.y, `Нужны все ${RELICS.length} артефактов (собрано ${collected})!`);
+    }
+    return;
+  }
+
+  addFloatingText(player.x, player.y, 'Подойдите к лестнице или выходу!');
+}
+
+
+function endGame(win, reasonText) {
+  if (gameState !== 'PLAYING') return;
+  gameState = win ? 'WIN' : 'OVER';
+  const durationSec = (Date.now() - roundStartTime) / 1000;
+
+  if (win) {
+    const timeBonus = Math.round(floorTimeLeft * 4);
+    score += 500 + timeBonus;
+  }
+  const finalScore = Math.floor(score);
+  updateHUD();
+
+  const screen = document.getElementById('end-screen');
+  const title = document.getElementById('end-title');
+  const desc = document.getElementById('end-desc');
+  screen.style.display = 'flex';
+
+  if (win) {
+    inkClosing = true;
+    SoundFX.playChime();
+    title.textContent = 'Шалость удалась!';
+    desc.textContent = `Чернила впитались обратно в пергамент! Вы собрали все 7 артефактов и проскользнули в гостиную Гриффиндора. Итоговый счёт: ${finalScore}.`;
+  } else {
+    SoundFX.playRustle();
+    const marauderQuotes = {
+      "Северус Снегг": "Мистер Лунатик приветствует профессора Снегга и просит его не совать свой длинный нос не в свои дела — но увы, он вас заметил!",
+      "Аргус Филч": "Мистер Сохатый выражает своё изумление тем, что завхоз Филч оказался быстрее вас в этом коридоре!",
+      "Миссис Норрис": "Мистер Бродяга кланяется кошке Миссис Норрис, чей чуткий слух выдал ваши шаги!",
+      "Полтергейст Пивз": "Мистер Хвост шлёт привет полтергейсту Пивзу, который с радостью поднял шум на всю башню!"
+    };
+    const quote = marauderQuotes[catcherName] || `${reasonText}`;
+    title.textContent = 'Вас поймали!';
+    desc.textContent = `${quote} Набрано очков: ${finalScore}.`;
+  }
+
+
+  setTimeout(() => {
+    if (typeof LeaderboardAPI !== 'undefined') {
+      LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+    }
+  }, 700);
+}
+
+function update(dt) {
+  if (inkClosing) {
+    inkReveal = Math.max(0, inkReveal - dt * 0.65);
+  } else if (inkReveal < 1) {
+    inkReveal = Math.min(1, inkReveal + dt * 0.75);
+  }
+  if (gameState !== 'PLAYING') return;
+
+
+  if (stairCooldown > 0) stairCooldown -= dt;
+
+  // Таймер на этаж
+  floorTimeLeft -= dt;
+  if (floorTimeLeft <= 0) {
+    floorTimeLeft = 0;
+    endGame(false, 'Время на этаже вышло — поднята ночная тревога!');
+    return;
+  }
+  updateHUD();
+
+  // Движение игрока (под мантией-невидимкой скорость заметно ниже: 0.45)
+  let dx = 0, dy = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+  const isRunning = (keys['ShiftLeft'] || keys['ShiftRight']) && !mapOpen && !player.cloaked;
+  let speed = player.baseSpeed;
+  if (player.cloaked) speed *= 0.45;
+  else if (mapOpen) speed *= 0.58;
+  else if (isRunning) speed *= 1.42;
+
+  player.isMoving = (dx !== 0 || dy !== 0);
+  if (player.isMoving) {
+    const len = Math.hypot(dx, dy);
+    dx /= len; dy /= len;
+    player.angle = Math.atan2(dy, dx);
+
+    const nx = player.x + dx * speed * dt;
+    const ny = player.y + dy * speed * dt;
+
+    if (canMoveTo(player.floor, nx, player.y, player.radius, false)) player.x = nx;
+    if (canMoveTo(player.floor, player.x, ny, player.radius, false)) player.y = ny;
+
+    player.stepPhase += speed * dt * 2.2;
+    if (player.stepPhase >= 1) {
+	  SoundFX.playStep(isRunning);
+      player.stepPhase = 0;
+      player.stepSide *= -1; // Строго меняем левую (-1) и правую (+1) ногу
+      player.footprints.push({
+        x: player.x,
+        y: player.y,
+        angle: player.angle,
+        side: player.stepSide,
+        life: 5.5
+      });
+
+      if (!player.cloaked) {
+        const noiseRadius = isRunning ? 235 : (mapOpen ? 70 : 80);
+        noiseWaves.push({
+          floor: player.floor,
+          x: player.x * TILE_SIZE,
+          y: player.y * TILE_SIZE,
+          r: 6,
+          maxR: noiseRadius,
+          alpha: isRunning ? 0.65 : 0.22,
+          decoy: false
+        });
+      }
+    }
+
+  }
+
+
+  // Сбор артефактов
+  for (let i = 0; i < RELICS.length; i++) {
+    const r = RELICS[i];
+    if (!r.collected && r.floor === player.floor) {
+      if (Math.hypot(player.x - r.x, player.y - r.y) < 0.7) {
+	    SoundFX.playChime();
+        r.collected = true;
+        score += 200;
+        addFloatingText(r.x, r.y, `${r.name} (+200)!`);
+        updateHUD();
+      }
+    }
+  }
+
+  // Сбор хлопушек
+  for (let i = 0; i < CRACKERS.length; i++) {
+    const cr = CRACKERS[i];
+    if (!cr.taken && cr.floor === player.floor) {
+      if (Math.hypot(player.x - cr.x, player.y - cr.y) < 0.65) {
+        cr.taken = true;
+        player.crackers++;
+        score += 40;
+        addFloatingText(cr.x, cr.y, '+1 Хлопушка! (+40)');
+        updateHUD();
+      }
+    }
+  }
+
+  for (let i = noiseWaves.length - 1; i >= 0; i--) {
+    const w = noiseWaves[i];
+    w.r += 210 * dt;
+    w.alpha -= 0.48 * dt;
+    if (w.alpha <= 0 || w.r >= w.maxR) noiseWaves.splice(i, 1);
+  }
+
+  for (let i = player.footprints.length - 1; i >= 0; i--) {
+    player.footprints[i].life -= dt;
+    if (player.footprints[i].life <= 0) player.footprints.splice(i, 1);
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    floatingTexts[i].y -= 0.55 * dt;
+    floatingTexts[i].life -= dt;
+    if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  // Обновление живых патрулей (двигаются и периодически меняют направление)
+  for (let i = 0; i < ENEMIES.length; i++) {
+    const enemy = ENEMIES[i];
+    if (enemy.floor !== player.floor) continue;
+
+    const distToPlayer = Math.hypot((enemy.x - player.x) * TILE_SIZE, (enemy.y - player.y) * TILE_SIZE);
+    const effectiveVision = enemy.vision * (mapOpen ? 1.3 : 1.0);
+
+    if (!player.cloaked && distToPlayer < effectiveVision) {
+      if (enemy.ghost) {
+        if (mapOpen || hasLineOfSight(enemy.floor, enemy.x, enemy.y, player.x, player.y)) {
+          enemy.alertTimer = 3.0;
+          enemy.targetX = player.x;
+          enemy.targetY = player.y;
+        }
+      } else {
+        const angToP = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+        let diff = angToP - enemy.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        if (Math.abs(diff) < 0.72 && hasLineOfSight(enemy.floor, enemy.x, enemy.y, player.x, player.y)) {
+          enemy.alertTimer = 3.2;
+          enemy.targetX = player.x;
+          enemy.targetY = player.y;
+        }
+      }
+    }
+
+    for (let j = 0; j < noiseWaves.length; j++) {
+      const w = noiseWaves[j];
+      if (w.floor === enemy.floor && w.maxR > 120) {
+        const d = Math.hypot(enemy.x * TILE_SIZE - w.x, enemy.y * TILE_SIZE - w.y);
+        if (d < enemy.hearing && (!player.cloaked || w.decoy)) {
+          enemy.alertTimer = Math.max(enemy.alertTimer, w.decoy ? 4.0 : 2.5);
+          enemy.targetX = w.x / TILE_SIZE;
+          enemy.targetY = w.y / TILE_SIZE;
+        }
+      }
+    }
+
+    if (distToPlayer < 21 && !player.cloaked) {
+      endGame(false, `${enemy.name} заметил вас в ночном коридоре!`);
+      return;
+    }
+
+    let tx, ty, moveSpeed;
+    if (enemy.alertTimer > 0) {
+      enemy.alertTimer -= dt;
+      tx = enemy.targetX;
+      ty = enemy.targetY;
+      moveSpeed = enemy.speed * 1.2;
+      if (Math.hypot(enemy.x - tx, enemy.y - ty) < 0.35) {
+        enemy.alertTimer = 0;
+      }
+    } else {
+      // Периодическая смена направления патрулирования
+      enemy.wanderTimer -= dt;
+      if (enemy.wanderTimer <= 0) {
+        enemy.wanderTimer = 3.0 + Math.random() * 3.5;
+        if (Math.random() < 0.5) {
+          enemy.dirSign *= -1;
+          enemy.wpIndex = (enemy.wpIndex + enemy.dirSign + enemy.waypoints.length) % enemy.waypoints.length;
+        }
+      }
+
+      const wp = enemy.waypoints[enemy.wpIndex];
+      tx = wp.x; ty = wp.y;
+      moveSpeed = enemy.speed;
+      if (Math.hypot(enemy.x - tx, enemy.y - ty) < 0.35) {
+        enemy.wpIndex = (enemy.wpIndex + enemy.dirSign + enemy.waypoints.length) % enemy.waypoints.length;
+      }
+    }
+
+    const ang = Math.atan2(ty - enemy.y, tx - enemy.x);
+    enemy.angle = ang;
+    const enx = enemy.x + Math.cos(ang) * moveSpeed * dt;
+    const eny = enemy.y + Math.sin(ang) * moveSpeed * dt;
+
+    if (canMoveTo(enemy.floor, enx, enemy.y, 0.25, enemy.ghost)) enemy.x = enx;
+    if (canMoveTo(enemy.floor, enemy.x, eny, 0.25, enemy.ghost)) enemy.y = eny;
+
+    enemy.stepPhase += moveSpeed * dt * 2.2;
+    if (enemy.stepPhase >= 1) {
+      enemy.stepPhase = 0;
+      enemy.stepSide = (enemy.stepSide || 1) * -1;
+      enemy.footprints.push({
+        x: enemy.x,
+        y: enemy.y,
+        angle: ang,
+        side: enemy.stepSide,
+        life: 4.5
+      });
+    }
+    for (let j = enemy.footprints.length - 1; j >= 0; j--) {
+      enemy.footprints[j].life -= dt;
+      if (enemy.footprints[j].life <= 0) enemy.footprints.splice(j, 1);
+    }
+  }
+}
+
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const MARGIN_NOTES = [
+  { floor: 0, x: 10.5, y: 2.2, text: "«Осторожно: Снегг не спит по ночам» — Л." },
+  { floor: 1, x: 5.5, y: 15.8, text: "«Филч хромает на левую ногу» — С." },
+  { floor: 2, x: 18.5, y: 15.8, text: "«В Запретной секции книги кусаются» — Б." },
+  { floor: 3, x: 11.5, y: 16.0, text: "«Не забудь пароль от Полной Дамы!» — Х." },
+  { floor: 4, x: 14.5, y: 15.8, text: "«Пивз обожает кидаться мелом» — Б." }
+];
+
+function drawFootprint(x, y, angle, side, alpha, color) {
+  ctx.save();
+  ctx.translate(x * TILE_SIZE, y * TILE_SIZE);
+  ctx.rotate(angle);
+  ctx.translate(0, side * 4.5);
+  ctx.rotate(side * 0.14);
+
+  ctx.fillStyle = color;
+  ctx.globalAlpha = Math.max(0, alpha);
+
+  ctx.beginPath();
+  ctx.ellipse(-4.5, 0, 2.3, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(2.5, 0, 4.5, 2.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawNameBanner(px, py, text, borderColor, textColor, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha !== undefined ? alpha : 1;
+  ctx.font = 'bold 12px "Cormorant Garamond", Georgia, serif';
+  const bw = ctx.measureText(text).width + 18;
+  const bh = 19;
+  const bx = px - bw / 2;
+  const by = py - 27;
+
+  ctx.fillStyle = '#dfc699';
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(bx, by + 3);
+  ctx.lineTo(bx - 7, by + 5);
+  ctx.lineTo(bx - 4, by + bh / 2 + 2);
+  ctx.lineTo(bx - 7, by + bh + 1);
+  ctx.lineTo(bx, by + bh - 1);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(bx + bw, by + 3);
+  ctx.lineTo(bx + bw + 7, by + 5);
+  ctx.lineTo(bx + bw + 4, by + bh / 2 + 2);
+  ctx.lineTo(bx + bw + 7, by + bh + 1);
+  ctx.lineTo(bx + bw, by + bh - 1);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#f6ebd4';
+  ctx.beginPath();
+  ctx.moveTo(bx, by + 1);
+  ctx.quadraticCurveTo(px, by - 2, bx + bw, by + 1);
+  ctx.lineTo(bx + bw, by + bh + 1);
+  ctx.quadraticCurveTo(px, by + bh - 2, bx, by + bh + 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, px, by + bh / 2 + 1);
+  ctx.restore();
+}
+
+function drawParchmentFolds() {
+  ctx.save();
+  const folds = [0.25, 0.5, 0.75];
+  for (let i = 0; i < folds.length; i++) {
+    const fx = canvas.width * folds[i];
+    const grad = ctx.createLinearGradient(fx - 12, 0, fx + 12, 0);
+    grad.addColorStop(0, 'rgba(59, 38, 22, 0)');
+    grad.addColorStop(0.5, 'rgba(59, 38, 22, 0.14)');
+    grad.addColorStop(1, 'rgba(59, 38, 22, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(fx - 12, 0, 24, canvas.height);
+
+    ctx.strokeStyle = 'rgba(74, 46, 25, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(fx, 0);
+    ctx.lineTo(fx, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.strokeStyle = 'rgba(74, 46, 25, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawParchmentFolds();
+
+  if (inkReveal <= 0.01) return;
+
+  const floor = FLOORS[player.floor];
+  const mapPixelW = MAP_COLS * TILE_SIZE;
+  const mapPixelH = MAP_ROWS * TILE_SIZE;
+
+  const scaleX = (canvas.width - 24) / mapPixelW;
+  const scaleY = (canvas.height - 135) / mapPixelH;
+  const scale = mapOpen
+    ? Math.min(scaleX, scaleY, 1.05)
+    : Math.max(0.85, Math.min(1.25, canvas.width / 820));
+
+  ctx.save();
+  ctx.globalAlpha = inkReveal;
+
+  if (mapOpen) {
+    const ox = (canvas.width - mapPixelW * scale) / 2;
+    const oy = 95 + (canvas.height - 150 - mapPixelH * scale) / 2;
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+  } else {
+    ctx.translate(canvas.width / 2, canvas.height / 2 + 15);
+    ctx.scale(scale, scale);
+    ctx.translate(-player.x * TILE_SIZE, -player.y * TILE_SIZE);
+  }
+
+  for (let r = 0; r < MAP_ROWS; r++) {
+    for (let c = 0; c < MAP_COLS; c++) {
+      const tile = floor.grid[r][c];
+      const tx = c * TILE_SIZE;
+      const ty = r * TILE_SIZE;
+
+      if (tile === 1) {
+        ctx.fillStyle = 'rgba(74, 46, 25, 0.22)';
+        ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+
+        ctx.strokeStyle = 'rgba(74, 46, 25, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx + 4, ty + TILE_SIZE - 4);
+        ctx.lineTo(tx + TILE_SIZE - 4, ty + 4);
+        ctx.moveTo(tx + 4, ty + TILE_SIZE / 2);
+        ctx.lineTo(tx + TILE_SIZE / 2, ty + 4);
+        ctx.moveTo(tx + TILE_SIZE / 2, ty + TILE_SIZE - 4);
+        ctx.lineTo(tx + TILE_SIZE - 4, ty + TILE_SIZE / 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#3b2616';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(tx, ty, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = 'rgba(59, 38, 22, 0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      } else {
+        ctx.strokeStyle = 'rgba(92, 58, 33, 0.11)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx, ty, TILE_SIZE, TILE_SIZE);
+
+        if (tile === 3 || tile === 4) {
+          ctx.fillStyle = 'rgba(180, 83, 9, 0.2)';
+          ctx.fillRect(tx + 4, ty + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          ctx.strokeStyle = '#5c3a21';
+          ctx.strokeRect(tx + 4, ty + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          ctx.fillStyle = '#4a120e';
+          ctx.font = 'bold 17px Georgia';
+          ctx.textAlign = 'center';
+          ctx.fillText(tile === 3 ? '▲' : '▼', tx + TILE_SIZE / 2, ty + 28);
+        } else if (tile === 5) {
+          ctx.fillStyle = 'rgba(22, 101, 52, 0.2)';
+          ctx.fillRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+          ctx.strokeStyle = '#166534';
+          ctx.lineWidth = 1.8;
+          ctx.strokeRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+          ctx.fillStyle = '#14532d';
+          ctx.font = 'bold 10px Georgia';
+          ctx.textAlign = 'center';
+          ctx.fillText('ВЫХОД', tx + TILE_SIZE / 2, ty + 26);
+        }
+      }
+    }
+  }
+
+  ctx.fillStyle = 'rgba(74, 18, 14, 0.72)';
+  ctx.font = 'italic 13px "Cormorant Garamond", Georgia, serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < floor.labels.length; i++) {
+    const lb = floor.labels[i];
+    ctx.fillText(lb.text, lb.x * TILE_SIZE, lb.y * TILE_SIZE);
+  }
+
+  ctx.fillStyle = 'rgba(59, 38, 22, 0.52)';
+  ctx.font = 'italic 12px "Cormorant Garamond", Georgia, serif';
+  for (let i = 0; i < MARGIN_NOTES.length; i++) {
+    const mn = MARGIN_NOTES[i];
+    if (mn.floor === player.floor) {
+      ctx.fillText(mn.text, mn.x * TILE_SIZE, mn.y * TILE_SIZE);
+    }
+  }
+
+  for (let i = 0; i < RELICS.length; i++) {
+    const rel = RELICS[i];
+    if (!rel.collected && rel.floor === player.floor) {
+      const rx = rel.x * TILE_SIZE;
+      const ry = rel.y * TILE_SIZE;
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      drawNameBanner(rx, ry + 3, rel.name, '#7f1d1d', '#4a120e', 0.95);
+    }
+  }
+
+  for (let i = 0; i < CRACKERS.length; i++) {
+    const cr = CRACKERS[i];
+    if (!cr.taken && cr.floor === player.floor) {
+      const cx = cr.x * TILE_SIZE;
+      const cy = cr.y * TILE_SIZE;
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(cx - 6, cy - 6, 12, 12);
+      ctx.strokeStyle = '#4a2e19';
+      ctx.strokeRect(cx - 6, cy - 6, 12, 12);
+    }
+  }
+
+  for (let i = 0; i < noiseWaves.length; i++) {
+    const w = noiseWaves[i];
+    if (w.floor !== player.floor) continue;
+    ctx.strokeStyle = w.decoy ? `rgba(153, 27, 27, ${w.alpha})` : `rgba(74, 46, 25, ${w.alpha})`;
+    ctx.lineWidth = w.decoy ? 2.2 : 1.3;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < ENEMIES.length; i++) {
+    const en = ENEMIES[i];
+    if (en.floor !== player.floor) continue;
+
+    for (let j = 0; j < en.footprints.length; j++) {
+      const fp = en.footprints[j];
+      drawFootprint(fp.x, fp.y, fp.angle, fp.side, fp.life / 4.5, '#3b2616');
+    }
+
+    const ex = en.x * TILE_SIZE;
+    const ey = en.y * TILE_SIZE;
+
+    if (!en.ghost) {
+      ctx.fillStyle = en.alertTimer > 0 ? 'rgba(185, 28, 28, 0.18)' : 'rgba(180, 83, 9, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.arc(ex, ey, en.vision, en.angle - 0.72, en.angle + 0.72);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    drawFootprint(en.x, en.y, en.angle, en.stepSide || 1, 0.92, '#3b2616');
+    drawNameBanner(ex, ey, en.name, '#4a120e', '#4a120e', 1);
+  }
+
+  const playerAlpha = player.cloaked ? 0.48 : 1.0;
+  for (let i = 0; i < player.footprints.length; i++) {
+    const fp = player.footprints[i];
+    drawFootprint(fp.x, fp.y, fp.angle, fp.side, (fp.life / 5.5) * playerAlpha, '#3b2616');
+  }
+
+  const px = player.x * TILE_SIZE;
+  const py = player.y * TILE_SIZE;
+  if (!player.isMoving) {
+    drawFootprint(player.x, player.y, player.angle, -1, 0.95 * playerAlpha, '#3b2616');
+    drawFootprint(player.x, player.y, player.angle, 1, 0.95 * playerAlpha, '#3b2616');
+  } else {
+    drawFootprint(player.x, player.y, player.angle, player.stepSide || 1, 0.95 * playerAlpha, '#3b2616');
+  }
+
+  drawNameBanner(
+    px,
+    py,
+    player.cloaked ? 'Гарри Поттер (Мантия)' : 'Гарри Поттер',
+    '#3b2616',
+    '#2c1a0e',
+    playerAlpha
+  );
+
+  const tileUnder = floor.grid[Math.floor(player.y)][Math.floor(player.x)];
+  if (tileUnder === 3 || tileUnder === 4 || tileUnder === 5) {
+    drawNameBanner(px, py + 38, 'Нажмите F', '#4a120e', '#4a120e', 0.95);
+  }
+
+  for (let i = 0; i < floatingTexts.length; i++) {
+    const ft = floatingTexts[i];
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = 'bold 14px "Cormorant Garamond", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x * TILE_SIZE, ft.y * TILE_SIZE);
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  if (inkReveal < 0.98 && !inkClosing) {
+    const r = Math.max(canvas.width, canvas.height) * inkReveal;
+    const inkGrad = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, r * 0.6, canvas.width / 2, canvas.height / 2, r + 40);
+    inkGrad.addColorStop(0, 'rgba(59, 38, 22, 0)');
+    inkGrad.addColorStop(1, 'rgba(59, 38, 22, 0.45)');
+    ctx.fillStyle = inkGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  if (!mapOpen && gameState === 'PLAYING') {
+    const grad = ctx.createRadialGradient(
+      canvas.width / 2, canvas.height / 2 + 15, 115,
+      canvas.width / 2, canvas.height / 2 + 15, Math.max(canvas.width, canvas.height) * 0.55
+    );
+    grad.addColorStop(0, 'rgba(28, 19, 11, 0)');
+    grad.addColorStop(1, 'rgba(24, 16, 9, 0.84)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+initWorldData();
+
+function loop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const dt = Math.min(0.1, (timestamp - lastTime) / 1000);
+  lastTime = timestamp;
+
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

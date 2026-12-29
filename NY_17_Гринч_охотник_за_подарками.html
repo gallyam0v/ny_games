@@ -1,0 +1,938 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 17: Гринч охотник за подарками</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
+            background-color: #07130d;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            height: 100dvh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            background: #14221b;
+            border: 3px solid #22c55e;
+            border-radius: 12px;
+            box-shadow: 0 0 28px rgba(34, 197, 94, 0.25);
+            aspect-ratio: 600 / 520;
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: calc(100% - 48px);
+            object-fit: contain;
+        }
+
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #14281d;
+            border: 2px solid #22c55e;
+            color: #bbf7d0;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #22c55e;
+            color: #07130d;
+        }
+
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #14281d;
+            border: 2px solid #22c55e;
+            color: #bbf7d0;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #22c55e;
+            color: #07130d;
+        }
+
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(12, 28, 20, 0.96);
+            border: 2px solid #22c55e;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #22c55e;
+        }
+        .refresh-btn {
+            background: rgba(34, 197, 94, 0.2);
+            border: 1px solid #22c55e;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #22c55e;
+            color: #07130d;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
+        }
+
+        .stealth-bar {
+            margin-top: 8px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .disguise-btn {
+            background: linear-gradient(135deg, #15803d, #166534);
+            border: 2px solid #4ade80;
+            color: #ffffff;
+            padding: 8px 18px;
+            border-radius: 22px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+        .disguise-btn.active {
+            background: #facc15;
+            border-color: #fef08a;
+            color: #07130d;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="600" height="520"></canvas>
+
+<div class="stealth-bar">
+    <button class="disguise-btn" id="disguiseBtn">🎄 Маскировка (удерживать Пробел / E)</button>
+</div>
+
+<a href="index.html" class="menu-back-btn">← В меню</a>
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
+
+<script>
+    const GAME_ID = 'game_17';
+    let roundStartTime = Date.now();
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const disguiseBtn = document.getElementById('disguiseBtn');
+
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
+    let level = 1;
+    let locationName = '1. Уютная гостиная';
+    let score = 0;
+    let highScore = 0;
+    let suspicion = 0;
+    let gameState = 'start';
+    let levelClearTimer = 0;
+	let canRestart = false;
+    let levelStartTime = Date.now();
+
+
+    const bagZone = { x: 42, y: 65, r: 30 };
+
+    const grinch = {
+        x: 65,
+        y: 95,
+        r: 14,
+        speed: 2.75,
+        carrying: [],
+        maxCarry: 3,
+        disguised: false
+    };
+
+    let walls = [];
+    let loot = [];
+    let creaks = [];
+    let garlands = [];
+    let guards = [];
+    let cats = [];
+    let effects = [];
+
+    const keys = {};
+
+    function addEffect(x, y, text, color) {
+        effects.push({ x: x, y: y, text: text, color: color, life: 1.0 });
+    }
+
+    function setDisguise(active) {
+        if (gameState !== 'playing') return;
+        grinch.disguised = active;
+        if (active) disguiseBtn.classList.add('active');
+        else disguiseBtn.classList.remove('active');
+    }
+
+    function initLevel(lvl) {
+        levelStartTime = Date.now();
+        if (lvl === 1) {
+            roundStartTime = Date.now();
+            if (document.getElementById('lbPanel').classList.contains('open')) {
+                updateSideLeaderboard();
+            }
+        }
+
+        suspicion = 0;
+        levelClearTimer = 0;
+        grinch.x = 65;
+        grinch.y = 95;
+        grinch.carrying = [];
+        setDisguise(false);
+
+        walls = [];
+        loot = [];
+        creaks = [];
+        garlands = [];
+        guards = [];
+        cats = [];
+
+        const spBoost = 1.25 + lvl * 0.08;
+        const coneBoost = Math.min(165, 132 + lvl * 3);
+        const variant = ((lvl - 1) % 10) + 1;
+
+        if (variant === 1) {
+            locationName = '1. Уютная гостиная';
+            walls.push({ x: 185, y: 45, w: 18, h: 175 }, { x: 185, y: 315, w: 18, h: 165 }, { x: 375, y: 155, w: 18, h: 215 });
+            loot.push({ x: 120, y: 420, type: 'gift', pts: 50, state: 'floor' }, { x: 295, y: 105, type: 'treat', pts: 40, state: 'floor' }, { x: 295, y: 425, type: 'gift', pts: 50, state: 'floor' }, { x: 525, y: 110, type: 'tree', pts: 80, state: 'floor' }, { x: 525, y: 425, type: 'gift', pts: 50, state: 'floor' });
+            creaks.push({ x: 245, y: 245, w: 68, h: 42, cooldown: 0 }, { x: 435, y: 170, w: 68, h: 42, cooldown: 0 });
+            garlands.push({ x: 465, y: 275, r: 64, timer: 0, period: 210, on: false });
+            guards.push({ x: 250, y: 140, x1: 250, y1: 140, x2: 250, y2: 390, dir: 1, speed: spBoost, angle: 1.57, coneLen: coneBoost, coneHalf: 0.44 });
+            guards.push({ x: 440, y: 410, x1: 440, y1: 110, x2: 440, y2: 410, dir: -1, speed: spBoost + 0.1, angle: -1.57, coneLen: coneBoost, coneHalf: 0.44 });
+            cats.push({ x: 135, y: 265, angle: 0, timer: 55, awake: false });
+
+        } else if (variant === 2) {
+            locationName = '2. Двухзальный особняк';
+            walls.push({ x: 165, y: 165, w: 230, h: 18 }, { x: 275, y: 310, w: 18, h: 170 }, { x: 455, y: 45, w: 18, h: 220 });
+            loot.push({ x: 250, y: 100, type: 'gift', pts: 50, state: 'floor' }, { x: 530, y: 105, type: 'tree', pts: 80, state: 'floor' }, { x: 105, y: 425, type: 'treat', pts: 40, state: 'floor' }, { x: 215, y: 425, type: 'gift', pts: 50, state: 'floor' }, { x: 365, y: 425, type: 'gift', pts: 50, state: 'floor' }, { x: 525, y: 415, type: 'treat', pts: 40, state: 'floor' });
+            creaks.push({ x: 95, y: 240, w: 72, h: 42, cooldown: 0 }, { x: 350, y: 245, w: 72, h: 42, cooldown: 0 });
+            garlands.push({ x: 210, y: 250, r: 60, timer: 40, period: 200, on: false }, { x: 515, y: 260, r: 64, timer: 140, period: 200, on: true });
+            guards.push({ x: 215, y: 100, x1: 215, y1: 100, x2: 415, y2: 100, dir: 1, speed: spBoost + 0.1, angle: 0, coneLen: coneBoost, coneHalf: 0.44 });
+            guards.push({ x: 530, y: 355, x1: 335, y1: 355, x2: 530, y2: 355, dir: -1, speed: spBoost + 0.15, angle: 3.14, coneLen: coneBoost, coneHalf: 0.45 });
+            cats.push({ x: 185, y: 345, angle: 3.14, timer: 80, awake: false }, { x: 535, y: 185, angle: 3.14, timer: 30, awake: true });
+
+        } else if (variant === 3) {
+            locationName = '3. Сокровищница мэра';
+            walls.push({ x: 165, y: 45, w: 18, h: 150 }, { x: 165, y: 295, w: 18, h: 185 }, { x: 315, y: 145, w: 18, h: 230 }, { x: 455, y: 45, w: 18, h: 160 }, { x: 455, y: 305, w: 18, h: 175 });
+            loot.push({ x: 100, y: 420, type: 'treat', pts: 40, state: 'floor' }, { x: 245, y: 95, type: 'gift', pts: 50, state: 'floor' }, { x: 245, y: 425, type: 'gift', pts: 50, state: 'floor' }, { x: 390, y: 100, type: 'tree', pts: 80, state: 'floor' }, { x: 390, y: 420, type: 'gift', pts: 50, state: 'floor' }, { x: 530, y: 255, type: 'tree', pts: 80, state: 'floor' });
+            creaks.push({ x: 215, y: 235, w: 68, h: 42, cooldown: 0 }, { x: 360, y: 235, w: 68, h: 42, cooldown: 0 });
+            garlands.push({ x: 115, y: 245, r: 58, timer: 0, period: 195, on: false }, { x: 515, y: 135, r: 60, timer: 100, period: 195, on: true });
+            guards.push({ x: 245, y: 135, x1: 245, y1: 135, x2: 245, y2: 385, dir: 1, speed: spBoost + 0.15, angle: 1.57, coneLen: coneBoost, coneHalf: 0.44 });
+            guards.push({ x: 390, y: 385, x1: 390, y1: 135, x2: 390, y2: 385, dir: -1, speed: spBoost + 0.2, angle: -1.57, coneLen: coneBoost, coneHalf: 0.44 });
+            cats.push({ x: 485, y: 375, angle: -1.57, timer: 50, awake: false });
+
+        } else if (variant === 4) {
+            locationName = '4. Пряничная пекарня';
+            walls.push({ x: 150, y: 145, w: 18, h: 245 }, { x: 285, y: 45, w: 18, h: 210 }, { x: 285, y: 340, w: 18, h: 140 }, { x: 425, y: 145, w: 18, h: 245 });
+            loot.push({ x: 95, y: 430, type: 'treat', pts: 45, state: 'floor' }, { x: 220, y: 100, type: 'treat', pts: 45, state: 'floor' }, { x: 220, y: 425, type: 'gift', pts: 55, state: 'floor' }, { x: 360, y: 265, type: 'tree', pts: 85, state: 'floor' }, { x: 515, y: 100, type: 'treat', pts: 45, state: 'floor' }, { x: 515, y: 430, type: 'gift', pts: 55, state: 'floor' });
+            creaks.push({ x: 195, y: 255, w: 65, h: 40, cooldown: 0 }, { x: 475, y: 245, w: 68, h: 42, cooldown: 0 });
+            garlands.push({ x: 95, y: 270, r: 55, timer: 50, period: 190, on: false }, { x: 360, y: 120, r: 58, timer: 130, period: 190, on: true });
+            guards.push({ x: 220, y: 150, x1: 220, y1: 150, x2: 220, y2: 380, dir: 1, speed: spBoost + 0.2, angle: 1.57, coneLen: coneBoost, coneHalf: 0.45 });
+            guards.push({ x: 505, y: 380, x1: 505, y1: 145, x2: 505, y2: 380, dir: -1, speed: spBoost + 0.2, angle: -1.57, coneLen: coneBoost, coneHalf: 0.45 });
+            cats.push({ x: 335, y: 410, angle: 0, timer: 45, awake: true }, { x: 115, y: 175, angle: 1.57, timer: 70, awake: false });
+
+        } else if (variant === 5) {
+            locationName = '5. Мастерская игрушек';
+            walls.push({ x: 155, y: 140, w: 120, h: 18 }, { x: 345, y: 140, w: 120, h: 18 }, { x: 155, y: 345, w: 120, h: 18 }, { x: 345, y: 345, w: 120, h: 18 });
+            loot.push({ x: 215, y: 95, type: 'gift', pts: 55, state: 'floor' }, { x: 405, y: 95, type: 'gift', pts: 55, state: 'floor' }, { x: 310, y: 250, type: 'tree', pts: 90, state: 'floor' }, { x: 100, y: 425, type: 'treat', pts: 45, state: 'floor' }, { x: 310, y: 430, type: 'gift', pts: 55, state: 'floor' }, { x: 525, y: 425, type: 'tree', pts: 90, state: 'floor' });
+            creaks.push({ x: 280, y: 140, w: 60, h: 38, cooldown: 0 }, { x: 280, y: 330, w: 60, h: 38, cooldown: 0 });
+            garlands.push({ x: 120, y: 250, r: 60, timer: 0, period: 185, on: false }, { x: 500, y: 250, r: 60, timer: 95, period: 185, on: true });
+            guards.push({ x: 170, y: 205, x1: 170, y1: 205, x2: 450, y2: 205, dir: 1, speed: spBoost + 0.25, angle: 0, coneLen: coneBoost, coneHalf: 0.45 });
+            guards.push({ x: 450, y: 295, x1: 170, y1: 295, x2: 450, y2: 295, dir: -1, speed: spBoost + 0.25, angle: 3.14, coneLen: coneBoost, coneHalf: 0.45 });
+            cats.push({ x: 515, y: 100, angle: 3.14, timer: 60, awake: false }, { x: 215, y: 415, angle: -1.57, timer: 40, awake: true });
+
+        } else if (variant === 6) {
+            locationName = '6. Зимняя оранжерея';
+            walls.push({ x: 220, y: 130, w: 180, h: 18 }, { x: 220, y: 365, w: 180, h: 18 }, { x: 220, y: 130, w: 18, h: 95 }, { x: 382, y: 288, w: 18, h: 95 });
+            loot.push({ x: 310, y: 255, type: 'tree', pts: 95, state: 'floor' }, { x: 110, y: 425, type: 'tree', pts: 85, state: 'floor' }, { x: 515, y: 95, type: 'tree', pts: 85, state: 'floor' }, { x: 515, y: 425, type: 'gift', pts: 55, state: 'floor' }, { x: 310, y: 90, type: 'treat', pts: 45, state: 'floor' }, { x: 310, y: 430, type: 'gift', pts: 55, state: 'floor' });
+            creaks.push({ x: 145, y: 240, w: 65, h: 42, cooldown: 0 }, { x: 410, y: 240, w: 65, h: 42, cooldown: 0 });
+            garlands.push({ x: 310, y: 185, r: 55, timer: 20, period: 180, on: false }, { x: 310, y: 325, r: 55, timer: 110, period: 180, on: true });
+            guards.push({ x: 110, y: 155, x1: 110, y1: 155, x2: 110, y2: 380, dir: 1, speed: spBoost + 0.25, angle: 1.57, coneLen: coneBoost, coneHalf: 0.45 });
+            guards.push({ x: 510, y: 380, x1: 510, y1: 145, x2: 510, y2: 380, dir: -1, speed: spBoost + 0.25, angle: -1.57, coneLen: coneBoost, coneHalf: 0.45 });
+            cats.push({ x: 265, y: 255, angle: 0, timer: 50, awake: true }, { x: 465, y: 95, angle: 3.14, timer: 75, awake: false });
+
+        } else if (variant === 7) {
+            locationName = '7. Библиотека сказок';
+            walls.push({ x: 155, y: 45, w: 18, h: 165 }, { x: 155, y: 285, w: 18, h: 195 }, { x: 270, y: 135, w: 18, h: 230 }, { x: 385, y: 45, w: 18, h: 165 }, { x: 385, y: 285, w: 18, h: 195 }, { x: 485, y: 145, w: 18, h: 210 });
+            loot.push({ x: 215, y: 95, type: 'gift', pts: 60, state: 'floor' }, { x: 215, y: 430, type: 'treat', pts: 50, state: 'floor' }, { x: 330, y: 250, type: 'tree', pts: 90, state: 'floor' }, { x: 435, y: 95, type: 'gift', pts: 60, state: 'floor' }, { x: 435, y: 430, type: 'gift', pts: 60, state: 'floor' }, { x: 535, y: 250, type: 'tree', pts: 90, state: 'floor' });
+            creaks.push({ x: 190, y: 235, w: 65, h: 40, cooldown: 0 }, { x: 415, y: 235, w: 60, h: 40, cooldown: 0 });
+            garlands.push({ x: 105, y: 245, r: 55, timer: 0, period: 175, on: false }, { x: 330, y: 95, r: 52, timer: 90, period: 175, on: true });
+            guards.push({ x: 215, y: 140, x1: 215, y1: 140, x2: 215, y2: 385, dir: 1, speed: spBoost + 0.3, angle: 1.57, coneLen: coneBoost, coneHalf: 0.46 });
+            guards.push({ x: 435, y: 385, x1: 435, y1: 140, x2: 435, y2: 385, dir: -1, speed: spBoost + 0.3, angle: -1.57, coneLen: coneBoost, coneHalf: 0.46 });
+            cats.push({ x: 105, y: 415, angle: 0, timer: 45, awake: false }, { x: 330, y: 415, angle: -1.57, timer: 55, awake: true });
+
+        } else if (variant === 8) {
+            locationName = '8. Банкетный зал';
+            walls.push({ x: 190, y: 185, w: 230, h: 24 }, { x: 190, y: 295, w: 230, h: 24 });
+            loot.push({ x: 305, y: 252, type: 'treat', pts: 65, state: 'floor' }, { x: 110, y: 430, type: 'gift', pts: 60, state: 'floor' }, { x: 515, y: 95, type: 'tree', pts: 95, state: 'floor' }, { x: 515, y: 430, type: 'tree', pts: 95, state: 'floor' }, { x: 305, y: 90, type: 'treat', pts: 55, state: 'floor' }, { x: 305, y: 430, type: 'gift', pts: 60, state: 'floor' });
+            creaks.push({ x: 115, y: 235, w: 65, h: 42, cooldown: 0 }, { x: 440, y: 235, w: 65, h: 42, cooldown: 0 });
+            garlands.push({ x: 210, y: 115, r: 58, timer: 30, period: 170, on: false }, { x: 400, y: 385, r: 58, timer: 115, period: 170, on: true });
+            guards.push({ x: 165, y: 135, x1: 165, y1: 135, x2: 465, y2: 135, dir: 1, speed: spBoost + 0.35, angle: 0, coneLen: coneBoost, coneHalf: 0.46 });
+            guards.push({ x: 465, y: 365, x1: 165, y1: 365, x2: 465, y2: 365, dir: -1, speed: spBoost + 0.35, angle: 3.14, coneLen: coneBoost, coneHalf: 0.46 });
+            cats.push({ x: 495, y: 252, angle: 3.14, timer: 40, awake: true }, { x: 110, y: 345, angle: 0, timer: 65, awake: false });
+
+        } else if (variant === 9) {
+            locationName = '9. Часовая башня';
+            walls.push({ x: 295, y: 125, w: 18, h: 115 }, { x: 295, y: 295, w: 18, h: 115 }, { x: 165, y: 255, w: 105, h: 18 }, { x: 340, y: 255, w: 105, h: 18 });
+            loot.push({ x: 225, y: 105, type: 'gift', pts: 65, state: 'floor' }, { x: 395, y: 105, type: 'tree', pts: 95, state: 'floor' }, { x: 115, y: 415, type: 'treat', pts: 55, state: 'floor' }, { x: 225, y: 415, type: 'gift', pts: 65, state: 'floor' }, { x: 395, y: 415, type: 'gift', pts: 65, state: 'floor' }, { x: 520, y: 260, type: 'tree', pts: 95, state: 'floor' });
+            creaks.push({ x: 270, y: 70, w: 68, h: 40, cooldown: 0 }, { x: 270, y: 420, w: 68, h: 40, cooldown: 0 });
+            garlands.push({ x: 120, y: 260, r: 58, timer: 0, period: 165, on: false }, { x: 485, y: 140, r: 58, timer: 85, period: 165, on: true });
+            guards.push({ x: 225, y: 165, x1: 225, y1: 165, x2: 225, y2: 365, dir: 1, speed: spBoost + 0.35, angle: 1.57, coneLen: coneBoost, coneHalf: 0.47 });
+            guards.push({ x: 395, y: 365, x1: 395, y1: 165, x2: 395, y2: 365, dir: -1, speed: spBoost + 0.35, angle: -1.57, coneLen: coneBoost, coneHalf: 0.47 });
+            cats.push({ x: 304, y: 264, angle: 0, timer: 35, awake: true }, { x: 515, y: 395, angle: 3.14, timer: 55, awake: false });
+
+        } else {
+            locationName = '10. Главная площадь';
+            walls.push({ x: 155, y: 135, w: 18, h: 105 }, { x: 155, y: 300, w: 18, h: 110 }, { x: 435, y: 135, w: 18, h: 105 }, { x: 435, y: 300, w: 18, h: 110 }, { x: 255, y: 215, w: 100, h: 18 }, { x: 255, y: 305, w: 100, h: 18 });
+            loot.push({ x: 305, y: 260, type: 'tree', pts: 120, state: 'floor' }, { x: 100, y: 425, type: 'gift', pts: 65, state: 'floor' }, { x: 305, y: 95, type: 'treat', pts: 60, state: 'floor' }, { x: 305, y: 430, type: 'gift', pts: 65, state: 'floor' }, { x: 520, y: 95, type: 'tree', pts: 100, state: 'floor' }, { x: 520, y: 425, type: 'gift', pts: 65, state: 'floor' });
+            creaks.push({ x: 195, y: 245, w: 55, h: 42, cooldown: 0 }, { x: 360, y: 245, w: 55, h: 42, cooldown: 0 });
+            garlands.push({ x: 110, y: 265, r: 58, timer: 40, period: 160, on: false }, { x: 505, y: 265, r: 58, timer: 120, period: 160, on: true });
+            guards.push({ x: 210, y: 155, x1: 210, y1: 155, x2: 395, y2: 155, dir: 1, speed: spBoost + 0.4, angle: 0, coneLen: coneBoost, coneHalf: 0.48 });
+            guards.push({ x: 395, y: 375, x1: 210, y1: 375, x2: 395, y2: 375, dir: -1, speed: spBoost + 0.4, angle: 3.14, coneLen: coneBoost, coneHalf: 0.48 });
+            cats.push({ x: 175, y: 430, angle: -1.57, timer: 40, awake: true }, { x: 435, y: 95, angle: 1.57, timer: 45, awake: false });
+        }
+    }
+
+    function startOrRestart() {
+        if (gameState === 'gameover' && !canRestart) return;
+        canRestart = false;
+        score = 0;
+        level = 1;
+        gameState = 'playing';
+        effects = [];
+        initLevel(1);
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        keys[e.code] = true;
+
+        if (gameState === 'start' && e.code === 'Space' && !e.repeat) {
+            e.preventDefault();
+            startOrRestart();
+            return;
+        }
+        if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'ShiftLeft') {
+            e.preventDefault();
+            setDisguise(true);
+        }
+    });
+
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'ShiftLeft') {
+            setDisguise(false);
+        }
+    });
+
+    disguiseBtn.addEventListener('mousedown', () => setDisguise(true));
+    window.addEventListener('mouseup', () => setDisguise(false));
+    disguiseBtn.addEventListener('touchstart', (e) => { e.preventDefault(); setDisguise(true); }, { passive: false });
+    disguiseBtn.addEventListener('touchend', () => setDisguise(false));
+
+    let touchActive = false;
+    let touchOriginX = 0;
+    let touchOriginY = 0;
+    let touchDx = 0;
+    let touchDy = 0;
+
+    canvas.addEventListener('mousedown', () => {
+        if (gameState === 'start' || gameState === 'gameover') startOrRestart();
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameState === 'start' || gameState === 'gameover') {
+            startOrRestart();
+            return;
+        }
+        touchActive = true;
+        touchOriginX = e.touches[0].clientX;
+        touchOriginY = e.touches[0].clientY;
+        touchDx = 0;
+        touchDy = 0;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!touchActive) return;
+        const dx = e.touches[0].clientX - touchOriginX;
+        const dy = e.touches[0].clientY - touchOriginY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 8) {
+            touchDx = dx / dist;
+            touchDy = dy / dist;
+        } else {
+            touchDx = 0;
+            touchDy = 0;
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+        touchActive = false;
+        touchDx = 0;
+        touchDy = 0;
+    });
+    function circleRectHit(cx, cy, cr, rx, ry, rw, rh) {
+        const testX = Math.max(rx, Math.min(cx, rx + rw));
+        const testY = Math.max(ry, Math.min(cy, ry + rh));
+        return Math.hypot(cx - testX, cy - testY) < cr;
+    }
+
+    function canMoveTo(nx, ny) {
+        if (nx < 35 + grinch.r || nx > canvas.width - 35 - grinch.r) return false;
+        if (ny < 45 + grinch.r || ny > canvas.height - 30 - grinch.r) return false;
+        for (let i = 0; i < walls.length; i++) {
+            const w = walls[i];
+            if (circleRectHit(nx, ny, grinch.r, w.x, w.y, w.w, w.h)) return false;
+        }
+        return true;
+    }
+
+    function isPointInCone(px, py, ox, oy, angle, coneLen, coneHalf) {
+        const dx = px - ox;
+        const dy = py - oy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > coneLen) return false;
+        let diff = Math.atan2(dy, dx) - angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        return Math.abs(diff) <= coneHalf;
+    }
+
+    function triggerGameOver() {
+        if (gameState === 'gameover') return;
+        setDisguise(false);
+        gameState = 'gameover';
+        canRestart = false;
+        const finalScore = Math.floor(score);
+        if (finalScore > highScore) highScore = finalScore;
+
+        setTimeout(() => {
+            canRestart = true;
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
+
+    function update(dt) {
+        for (let i = effects.length - 1; i >= 0; i--) {
+            effects[i].y -= 1.1 * dt;
+            effects[i].life -= 0.03 * dt;
+            if (effects[i].life <= 0) effects.splice(i, 1);
+        }
+
+        if (gameState !== 'playing') return;
+
+        if (levelClearTimer > 0) {
+            levelClearTimer -= dt;
+            if (levelClearTimer <= 0) {
+                level++;
+                initLevel(level);
+            }
+            return;
+        }
+
+        let vx = 0;
+        let vy = 0;
+        if (!grinch.disguised) {
+            if (keys['ArrowLeft'] || keys['KeyA']) vx -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) vx += 1;
+            if (keys['ArrowUp'] || keys['KeyW']) vy -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) vy += 1;
+            if (touchActive) {
+                vx += touchDx;
+                vy += touchDy;
+            }
+            const len = Math.hypot(vx, vy);
+            if (len > 0) {
+                vx = (vx / len) * grinch.speed * dt;
+                vy = (vy / len) * grinch.speed * dt;
+                if (canMoveTo(grinch.x + vx, grinch.y)) grinch.x += vx;
+                if (canMoveTo(grinch.x, grinch.y + vy)) grinch.y += vy;
+            }
+        }
+
+        const isMoving = Math.hypot(vx, vy) > 0.1;
+
+        for (let i = 0; i < loot.length; i++) {
+            const item = loot[i];
+            if (item.state === 'floor' && grinch.carrying.length < grinch.maxCarry) {
+                if (Math.hypot(grinch.x - item.x, grinch.y - item.y) < grinch.r + 16) {
+                    item.state = 'carried';
+                    grinch.carrying.push(item);
+                    addEffect(item.x, item.y - 12, 'Взято!', '#4ade80');
+                }
+            }
+        }
+
+        if (grinch.carrying.length > 0 && Math.hypot(grinch.x - bagZone.x, grinch.y - bagZone.y) < bagZone.r + 12) {
+            let gained = 0;
+            for (let i = 0; i < grinch.carrying.length; i++) {
+                grinch.carrying[i].state = 'bagged';
+                gained += grinch.carrying[i].pts;
+            }
+            const comboBonus = grinch.carrying.length > 1 ? (grinch.carrying.length - 1) * 25 : 0;
+            score += gained + comboBonus;
+            addEffect(bagZone.x + 25, bagZone.y, `+${gained + comboBonus}!`, '#facc15');
+            grinch.carrying = [];
+
+            let remaining = 0;
+            for (let i = 0; i < loot.length; i++) {
+                if (loot[i].state !== 'bagged') remaining++;
+            }
+            if (remaining === 0) {
+                const levelSec = (Date.now() - levelStartTime) / 1000;
+                const speedBonus = Math.max(0, Math.round((45 - levelSec) * 4));
+                const totalLevelBonus = 100 + speedBonus;
+                score += totalLevelBonus;
+                addEffect(
+                    canvas.width / 2,
+                    canvas.height / 2,
+                    speedBonus > 0 ? `ДОМ ОБЧИЩЕН! +100 (скорость +${speedBonus})` : 'ДОМ ОБЧИЩЕН! +100',
+                    '#4ade80'
+                );
+                levelClearTimer = 75;
+            }
+
+        }
+
+        let spottedThisFrame = false;
+
+        for (let i = 0; i < creaks.length; i++) {
+            const c = creaks[i];
+            if (c.cooldown > 0) c.cooldown -= dt;
+            if (isMoving && !grinch.disguised && circleRectHit(grinch.x, grinch.y, grinch.r - 3, c.x, c.y, c.w, c.h)) {
+                if (c.cooldown <= 0) {
+                    suspicion += 33;
+                    c.cooldown = 45;
+                    addEffect(grinch.x, grinch.y - 20, 'СКРИП!', '#fb923c');
+                }
+            }
+        }
+
+        for (let i = 0; i < garlands.length; i++) {
+            const g = garlands[i];
+            g.timer = (g.timer + dt) % g.period;
+            g.on = g.timer > g.period * 0.55;
+            if (g.on && !grinch.disguised && Math.hypot(grinch.x - g.x, grinch.y - g.y) < g.r) {
+                spottedThisFrame = true;
+                suspicion += 1.9 * dt;
+            }
+        }
+
+        for (let i = 0; i < guards.length; i++) {
+            const g = guards[i];
+            const dx = g.x2 - g.x1;
+            const dy = g.y2 - g.y1;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0) {
+                g.x += (dx / dist) * g.speed * g.dir * dt;
+                g.y += (dy / dist) * g.speed * g.dir * dt;
+                g.angle = Math.atan2(dy * g.dir, dx * g.dir);
+
+                if (g.dir === 1 && Math.hypot(g.x - g.x2, g.y - g.y2) < 4) g.dir = -1;
+                else if (g.dir === -1 && Math.hypot(g.x - g.x1, g.y - g.y1) < 4) g.dir = 1;
+            }
+
+            if (!grinch.disguised && isPointInCone(grinch.x, grinch.y, g.x, g.y, g.angle, g.coneLen, g.coneHalf)) {
+                spottedThisFrame = true;
+                suspicion += 3.0 * dt;
+            }
+        }
+
+        for (let i = 0; i < cats.length; i++) {
+            const c = cats[i];
+            c.timer -= dt;
+            if (c.timer <= 0) {
+                c.awake = !c.awake;
+                c.timer = c.awake ? 95 : 130;
+                if (c.awake) c.angle += Math.PI / 2;
+            }
+            if (c.awake && !grinch.disguised && isPointInCone(grinch.x, grinch.y, c.x, c.y, c.angle, 95, 0.45)) {
+                spottedThisFrame = true;
+                suspicion += 2.5 * dt;
+            }
+        }
+
+        if (!spottedThisFrame && suspicion > 0) {
+            suspicion = Math.max(0, suspicion - 0.3 * dt);
+        }
+
+        if (suspicion >= 100) {
+            suspicion = 100;
+            triggerGameOver();
+        }
+    }
+    function drawRoom() {
+        ctx.fillStyle = '#1e2923';
+        ctx.fillRect(35, 45, canvas.width - 70, canvas.height - 75);
+
+        for (let i = 0; i < creaks.length; i++) {
+            const c = creaks[i];
+            ctx.fillStyle = '#3f2e21';
+            ctx.fillRect(c.x, c.y, c.w, c.h);
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(c.x, c.y, c.w, c.h);
+        }
+
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(35, 45, canvas.width - 70, canvas.height - 75);
+
+        ctx.fillStyle = '#334155';
+        for (let i = 0; i < walls.length; i++) {
+            const w = walls[i];
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+        }
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(31, 45, 8, 42);
+
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.arc(bagZone.x, bagZone.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 11px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('МЕШОК', bagZone.x, bagZone.y + 30);
+    }
+
+    function drawLootAndGarlands() {
+        for (let i = 0; i < garlands.length; i++) {
+            const g = garlands[i];
+            if (g.on) {
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+                ctx.beginPath();
+                ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.strokeStyle = g.on ? '#facc15' : '#475569';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = g.on ? '#ef4444' : '#64748b';
+            ctx.beginPath();
+            ctx.arc(g.x, g.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        for (let i = 0; i < loot.length; i++) {
+            const item = loot[i];
+            if (item.state !== 'floor') continue;
+
+            if (item.type === 'gift') {
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(item.x - 11, item.y - 11, 22, 22);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(item.x - 2, item.y - 11, 4, 22);
+                ctx.fillRect(item.x - 11, item.y - 2, 22, 4);
+            } else if (item.type === 'tree') {
+                ctx.fillStyle = '#16a34a';
+                ctx.beginPath();
+                ctx.moveTo(item.x, item.y - 16);
+                ctx.lineTo(item.x - 14, item.y + 12);
+                ctx.lineTo(item.x + 14, item.y + 12);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.arc(item.x, item.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+
+    function drawEnemies() {
+        for (let i = 0; i < guards.length; i++) {
+            const g = guards[i];
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+            ctx.beginPath();
+            ctx.moveTo(g.x, g.y);
+            ctx.arc(g.x, g.y, g.coneLen, g.angle - g.coneHalf, g.angle + g.coneHalf);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#60a5fa';
+            ctx.beginPath();
+            ctx.arc(g.x, g.y, 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(g.x - Math.cos(g.angle) * 6, g.y - Math.sin(g.angle) * 6, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        for (let i = 0; i < cats.length; i++) {
+            const c = cats[i];
+            if (c.awake) {
+                ctx.fillStyle = 'rgba(248, 113, 113, 0.24)';
+                ctx.beginPath();
+                ctx.moveTo(c.x, c.y);
+                ctx.arc(c.x, c.y, 95, c.angle - 0.45, c.angle + 0.45);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.fillStyle = '#a855f7';
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = c.awake ? '#facc15' : '#1e1b4b';
+            ctx.beginPath();
+            ctx.arc(c.x - 4, c.y - 2, 2.2, 0, Math.PI * 2);
+            ctx.arc(c.x + 4, c.y - 2, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function drawGrinch() {
+        ctx.save();
+        if (grinch.disguised) {
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.moveTo(grinch.x, grinch.y - 22);
+            ctx.lineTo(grinch.x - 18, grinch.y + 14);
+            ctx.lineTo(grinch.x + 18, grinch.y + 14);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(grinch.x, grinch.y - 22, 4, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.arc(grinch.x, grinch.y, grinch.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(grinch.x - 10, grinch.y - 6);
+            ctx.lineTo(grinch.x + 10, grinch.y - 6);
+            ctx.lineTo(grinch.x, grinch.y - 20);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(grinch.x - 4, grinch.y - 2, 2.5, 0, Math.PI * 2);
+            ctx.arc(grinch.x + 4, grinch.y - 2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawRoom();
+        drawLootAndGarlands();
+        drawEnemies();
+        drawGrinch();
+
+        // Гармоничная плашка с названием текущей локации внизу по центру
+        ctx.fillStyle = 'rgba(7, 19, 13, 0.88)';
+        ctx.fillRect(175, canvas.height - 28, 250, 22);
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(175, canvas.height - 28, 250, 22);
+
+        ctx.fillStyle = '#bbf7d0';
+        ctx.font = 'bold 13px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(locationName, canvas.width / 2, canvas.height - 13);
+
+        for (let i = 0; i < effects.length; i++) {
+            const ef = effects[i];
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ef.life);
+            ctx.fillStyle = ef.color;
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(ef.text, ef.x, ef.y);
+            ctx.restore();
+        }
+
+        // Верхняя панель статуса
+        ctx.fillStyle = '#07130d';
+        ctx.fillRect(0, 0, canvas.width, 38);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${Math.floor(score)}   В руках: ${grinch.carrying.length}/${grinch.maxCarry}`, 14, 25);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = suspicion > 65 ? '#ef4444' : '#4ade80';
+        ctx.fillText('Тревога:', canvas.width - 115, 25);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(canvas.width - 108, 13, 94, 14);
+        ctx.fillStyle = suspicion > 65 ? '#ef4444' : '#facc15';
+        ctx.fillRect(canvas.width - 108, 13, (94 * suspicion) / 100, 14);
+
+        // Краткий стартовый экран с объяснением
+        if (gameState === 'start') {
+            ctx.fillStyle = 'rgba(7, 19, 13, 0.88)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#4ade80';
+            ctx.font = 'bold 28px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ГРИНЧ ОХОТНИК ЗА ПОДАРКАМИ', canvas.width / 2, 100);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '16px Arial';
+            ctx.fillText('Собирайте подарки, ёлки и угощения (до 3 шт. за раз)', canvas.width / 2, 144);
+            ctx.fillText('и носите их в МЕШОК у окна, пока хозяева спят.', canvas.width / 2, 171);
+			ctx.fillText('Чем быстрее, тем больше бонусов.', canvas.width / 2, 198);
+
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Остерегайтесь фонариков, котов, гирлянд и скрипа пола!', canvas.width / 2, 248);
+
+            ctx.fillStyle = '#86efac';
+            ctx.font = 'bold 16px Arial';
+            ctx.fillText('Управление: Стрелки / WASD / Свайп', canvas.width / 2, 298);
+            ctx.fillText('Удерживайте ПРОБЕЛ / E / кнопку 🎄 — маскировка под ёлку', canvas.width / 2, 325);
+
+            ctx.fillStyle = '#22c55e';
+            ctx.font = 'bold 20px Arial';
+            ctx.fillText('Нажмите ПРОБЕЛ или кликните, чтобы начать!', canvas.width / 2, 395);
+        }
+
+        if (gameState === 'gameover') {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ГРИНЧА ПОЙМАЛИ!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Итоговый счёт: ${Math.floor(score)}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Кликните по экрану, чтобы сыграть снова', canvas.width / 2, canvas.height / 2 + 52);
+        }
+    }
+
+    initLevel(1);
+
+    let lastFrameTime = performance.now();
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+</script>
+</body>
+</html>

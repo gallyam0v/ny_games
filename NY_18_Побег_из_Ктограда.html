@@ -1,0 +1,1125 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра 18: Побег из Ктограда</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 55px 10px 10px 10px;
+            box-sizing: border-box;
+            background-color: #070d19;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            height: 100dvh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #0b162c, #172a4f);
+            border: 3px solid #38bdf8;
+            border-radius: 12px;
+            box-shadow: 0 0 28px rgba(56, 189, 248, 0.25);
+            aspect-ratio: 740 / 440;
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: calc(100% - 54px);
+            object-fit: contain;
+        }
+
+        .menu-back-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background: #132342;
+            border: 2px solid #38bdf8;
+            color: #bae6fd;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .menu-back-btn:hover {
+            background: #38bdf8;
+            color: #070d19;
+        }
+
+        .lb-toggle-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            background: #132342;
+            border: 2px solid #38bdf8;
+            color: #bae6fd;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.2s, color 0.2s;
+        }
+        .lb-toggle-btn:hover {
+            background: #38bdf8;
+            color: #070d19;
+        }
+
+        .leaderboard-panel {
+            position: fixed;
+            top: 56px;
+            right: 12px;
+            z-index: 1000;
+            width: 290px;
+            max-width: calc(100vw - 24px);
+            background: rgba(11, 22, 44, 0.96);
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            box-sizing: border-box;
+            display: none;
+            flex-direction: column;
+            max-height: 75vh;
+        }
+        .leaderboard-panel.open {
+            display: flex;
+        }
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .leaderboard-title {
+            margin: 0;
+            font-size: 16px;
+            color: #38bdf8;
+        }
+        .refresh-btn {
+            background: rgba(56, 189, 248, 0.2);
+            border: 1px solid #38bdf8;
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .refresh-btn:hover {
+            background: #38bdf8;
+            color: #070d19;
+        }
+        #side-leaderboard-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 120px;
+        }
+
+        .controls-bar {
+            margin-top: 8px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .ctrl-btn {
+            background: #132342;
+            border: 2px solid #38bdf8;
+            color: #e0f2fe;
+            padding: 7px 14px;
+            border-radius: 18px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .ctrl-btn.gadget {
+            border-color: #facc15;
+            color: #fef08a;
+        }
+        .ctrl-btn:active {
+            background: #38bdf8;
+            color: #070d19;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="740" height="440"></canvas>
+
+<div class="controls-bar">
+    <button class="ctrl-btn" id="btnLeft">? Влево</button>
+    <button class="ctrl-btn" id="btnRight">Вправо ?</button>
+    <button class="ctrl-btn" id="btnJump">^ Прыжок</button>
+    <button class="ctrl-btn gadget" id="btnGadget">&#128018; Обезьянка (E)</button>
+</div>
+
+<a href="index.html" class="menu-back-btn">← В меню</a>
+<button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">&#127942; Рекорды</button>
+
+<div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+        <h3 class="leaderboard-title">Топ-15 игроков</h3>
+        <div style="display: flex; gap: 6px;">
+            <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">?</button>
+            <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">?</button>
+        </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+</div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
+<script>
+    const GAME_ID = 'game_18';
+    let roundStartTime = Date.now();
+    let levelStartTime = Date.now();
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function updateSideLeaderboard() {
+        if (typeof LeaderboardAPI !== 'undefined') {
+            LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+        }
+    }
+
+    function toggleLeaderboard() {
+        const panel = document.getElementById('lbPanel');
+        const isOpen = panel.classList.toggle('open');
+        if (isOpen) {
+            updateSideLeaderboard();
+        }
+    }
+
+    let level = 1;
+    let stageName = '1. Переулок Ктограда';
+    let score = 0;
+    let gameState = 'start';
+    let cameraX = 0;
+    let levelWidth = 2200;
+
+    const player = {
+        x: 60, y: 260, w: 24, h: 36,
+        vx: 0, vy: 0,
+        hp: 3, invuln: 0,
+        grounded: false, onIce: false,
+        onZipline: null, zipT: 0,
+        onIcicle: null,
+        monkeys: 1,
+        facing: 1
+    };
+
+    let roofs = [];
+    let ziplines = [];
+    let icicles = [];
+    let chimneys = [];
+    let windows = [];
+    let snowballs = [];
+    let dogs = [];
+    let pickups = [];
+    let activeMonkeys = [];
+    let effects = [];
+    let snow = [];
+
+    for (let i = 0; i < 55; i++) {
+        snow.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2 + 1,
+            speed: Math.random() * 0.9 + 0.4
+        });
+    }
+
+    const keys = {};
+
+    function addEffect(x, y, text, color) {
+        effects.push({ x: x, y: y, text: text, color: color, life: 1.0 });
+    }
+
+    function initLevel(lvl) {
+        levelStartTime = Date.now();
+        if (lvl === 1) {
+            roundStartTime = Date.now();
+            if (document.getElementById('lbPanel').classList.contains('open')) {
+                updateSideLeaderboard();
+            }
+        }
+
+        cameraX = 0;
+        player.x = 60;
+        player.y = 260;
+        player.vx = 0;
+        player.vy = 0;
+        player.grounded = false;
+        player.onZipline = null;
+        player.onIcicle = null;
+        player.invuln = 0;
+        if (lvl === 1) {
+            player.hp = 3;
+            player.monkeys = 1;
+        } else {
+            player.monkeys = Math.min(3, player.monkeys + 1);
+        }
+
+        roofs = [];
+        ziplines = [];
+        icicles = [];
+        chimneys = [];
+        windows = [];
+        snowballs = [];
+        dogs = [];
+        pickups = [];
+        activeMonkeys = [];
+
+        const variant = ((lvl - 1) % 8) + 1;
+        if (variant === 1) {
+            stageName = '1. Переулок Ктограда';
+            levelWidth = 2250;
+            roofs.push(
+                { x: 20, y: 310, w: 260, h: 130, ice: false },
+                { x: 350, y: 330, w: 280, h: 110, ice: true },
+                { x: 960, y: 290, w: 320, h: 150, ice: false },
+                { x: 1360, y: 195, w: 290, h: 245, ice: false },
+                { x: 1750, y: 280, w: 430, h: 160, ice: false, finish: true }
+            );
+            ziplines.push({ x1: 615, y1: 235, x2: 965, y2: 205 });
+            icicles.push({ x: 800, y: 125, h: 110 });
+            chimneys.push({ x: 1210, y: 250, w: 34, h: 40, timer: 0, period: 170, active: true });
+            windows.push({ x: 470, y: 365, timer: 40, period: 135 });
+            dogs.push({ x: 1470, y: 195, x1: 1380, x2: 1610, dir: 1, speed: 1.5, distracted: 0 });
+            pickups.push(
+                { x: 480, y: 295, type: 'monkey', taken: false },
+                { x: 1100, y: 255, type: 'gift', taken: false },
+                { x: 1510, y: 160, type: 'gift', taken: false }
+            );
+        } else if (variant === 2) {
+            stageName = '2. Высокие шпили';
+            levelWidth = 2500;
+            roofs.push(
+                { x: 20, y: 320, w: 240, h: 120, ice: false },
+                { x: 340, y: 240, w: 250, h: 200, ice: false },
+                { x: 930, y: 330, w: 340, h: 110, ice: true },
+                { x: 1350, y: 220, w: 310, h: 220, ice: false },
+                { x: 1990, y: 270, w: 430, h: 170, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 580, y1: 155, x2: 935, y2: 245 },
+                { x1: 1650, y1: 140, x2: 1995, y2: 195 }
+            );
+            icicles.push({ x: 750, y: 95, h: 115 }, { x: 1820, y: 85, h: 110 });
+            chimneys.push(
+                { x: 205, y: 280, w: 34, h: 40, timer: 20, period: 155, active: true },
+                { x: 1210, y: 290, w: 34, h: 40, timer: 80, period: 155, active: false }
+            );
+            windows.push({ x: 1090, y: 365, timer: 20, period: 120 });
+            dogs.push(
+                { x: 1080, y: 330, x1: 950, x2: 1180, dir: 1, speed: 1.7, distracted: 0 },
+                { x: 1480, y: 220, x1: 1370, x2: 1620, dir: -1, speed: 1.8, distracted: 0 }
+            );
+            pickups.push(
+                { x: 450, y: 205, type: 'monkey', taken: false },
+                { x: 1120, y: 295, type: 'monkey', taken: false },
+                { x: 1500, y: 185, type: 'gift', taken: false }
+            );
+        } else if (variant === 3) {
+            stageName = '3. Городская ратуша';
+            levelWidth = 2750;
+            roofs.push(
+                { x: 20, y: 330, w: 250, h: 110, ice: true },
+                { x: 580, y: 270, w: 320, h: 170, ice: false },
+                { x: 980, y: 180, w: 280, h: 260, ice: true },
+                { x: 1620, y: 310, w: 350, h: 130, ice: false },
+                { x: 2260, y: 260, w: 420, h: 180, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 260, y1: 245, x2: 585, y2: 190 },
+                { x1: 1250, y1: 105, x2: 1625, y2: 225 },
+                { x1: 1960, y1: 220, x2: 2265, y2: 180 }
+            );
+            icicles.push({ x: 420, y: 110, h: 110 }, { x: 1430, y: 75, h: 115 });
+            chimneys.push(
+                { x: 840, y: 230, w: 34, h: 40, timer: 0, period: 145, active: true },
+                { x: 1890, y: 270, w: 34, h: 40, timer: 70, period: 145, active: false }
+            );
+            windows.push({ x: 720, y: 310, timer: 10, period: 110 }, { x: 1770, y: 345, timer: 55, period: 110 });
+            dogs.push(
+                { x: 730, y: 270, x1: 600, x2: 820, dir: 1, speed: 1.9, distracted: 0 },
+                { x: 1780, y: 310, x1: 1640, x2: 1870, dir: -1, speed: 2.0, distracted: 0 }
+            );
+            pickups.push(
+                { x: 690, y: 235, type: 'monkey', taken: false },
+                { x: 1120, y: 145, type: 'gift', taken: false },
+                { x: 1750, y: 275, type: 'monkey', taken: false }
+            );
+        } else if (variant === 4) {
+            stageName = '4. Снежные террасы';
+            levelWidth = 2850;
+            roofs.push(
+                { x: 20, y: 310, w: 230, h: 130, ice: false },
+                { x: 330, y: 260, w: 240, h: 180, ice: true },
+                { x: 660, y: 340, w: 320, h: 100, ice: true },
+                { x: 1320, y: 230, w: 300, h: 210, ice: false },
+                { x: 1710, y: 310, w: 340, h: 130, ice: true },
+                { x: 2370, y: 250, w: 410, h: 190, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 970, y1: 255, x2: 1325, y2: 155 },
+                { x1: 2040, y1: 225, x2: 2375, y2: 175 }
+            );
+            icicles.push({ x: 1140, y: 115, h: 110 }, { x: 2200, y: 105, h: 115 });
+            chimneys.push(
+                { x: 510, y: 220, w: 34, h: 40, timer: 10, period: 145, active: true },
+                { x: 1560, y: 190, w: 34, h: 40, timer: 75, period: 145, active: false }
+            );
+            windows.push({ x: 810, y: 375, timer: 30, period: 115 }, { x: 1870, y: 345, timer: 60, period: 115 });
+            dogs.push(
+                { x: 820, y: 340, x1: 680, x2: 930, dir: 1, speed: 1.8, distracted: 0 },
+                { x: 1880, y: 310, x1: 1730, x2: 2010, dir: -1, speed: 1.9, distracted: 0 }
+            );
+            pickups.push(
+                { x: 440, y: 225, type: 'monkey', taken: false },
+                { x: 1460, y: 195, type: 'gift', taken: false },
+                { x: 1850, y: 275, type: 'monkey', taken: false }
+            );
+
+        } else if (variant === 5) {
+            stageName = '5. Паровые трубы';
+            levelWidth = 2950;
+            roofs.push(
+                { x: 20, y: 340, w: 260, h: 100, ice: false },
+                { x: 380, y: 210, w: 250, h: 230, ice: false },
+                { x: 740, y: 320, w: 330, h: 120, ice: true },
+                { x: 1180, y: 190, w: 270, h: 250, ice: false },
+                { x: 1820, y: 280, w: 350, h: 160, ice: false },
+                { x: 2480, y: 240, w: 400, h: 200, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 1440, y1: 115, x2: 1825, y2: 200 },
+                { x1: 2160, y1: 195, x2: 2485, y2: 165 }
+            );
+            icicles.push({ x: 1630, y: 85, h: 115 }, { x: 2320, y: 95, h: 110 });
+            chimneys.push(
+                { x: 225, y: 300, w: 34, h: 40, timer: 0, period: 140, active: true },
+                { x: 1015, y: 280, w: 34, h: 40, timer: 50, period: 140, active: true },
+                { x: 2100, y: 240, w: 34, h: 40, timer: 90, period: 140, active: false }
+            );
+            windows.push({ x: 890, y: 355, timer: 20, period: 110 });
+            dogs.push(
+                { x: 890, y: 320, x1: 760, x2: 980, dir: 1, speed: 2.0, distracted: 0 },
+                { x: 1980, y: 280, x1: 1840, x2: 2070, dir: -1, speed: 2.1, distracted: 0 }
+            );
+            pickups.push(
+                { x: 495, y: 175, type: 'gift', taken: false },
+                { x: 880, y: 285, type: 'monkey', taken: false },
+                { x: 1960, y: 245, type: 'monkey', taken: false }
+            );
+
+        } else if (variant === 6) {
+            stageName = '6. Ледяной каскад';
+            levelWidth = 3050;
+            roofs.push(
+                { x: 20, y: 300, w: 250, h: 140, ice: true },
+                { x: 610, y: 250, w: 280, h: 190, ice: true },
+                { x: 970, y: 330, w: 340, h: 110, ice: true },
+                { x: 1660, y: 220, w: 290, h: 220, ice: false },
+                { x: 2040, y: 300, w: 320, h: 140, ice: true },
+                { x: 2620, y: 240, w: 380, h: 200, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 260, y1: 215, x2: 615, y2: 170 },
+                { x1: 1300, y1: 245, x2: 1665, y2: 145 },
+                { x1: 2350, y1: 215, x2: 2625, y2: 165 }
+            );
+            icicles.push({ x: 435, y: 95, h: 115 }, { x: 1480, y: 90, h: 115 });
+            chimneys.push(
+                { x: 1245, y: 290, w: 34, h: 40, timer: 25, period: 135, active: true },
+                { x: 2295, y: 260, w: 34, h: 40, timer: 70, period: 135, active: false }
+            );
+            windows.push({ x: 740, y: 290, timer: 15, period: 105 }, { x: 1120, y: 365, timer: 60, period: 105 });
+            dogs.push(
+                { x: 1130, y: 330, x1: 990, x2: 1210, dir: 1, speed: 2.1, distracted: 0 },
+                { x: 1800, y: 220, x1: 1680, x2: 1920, dir: -1, speed: 2.1, distracted: 0 }
+            );
+            pickups.push(
+                { x: 740, y: 215, type: 'monkey', taken: false },
+                { x: 1800, y: 185, type: 'monkey', taken: false },
+                { x: 2180, y: 265, type: 'gift', taken: false }
+            );
+
+        } else if (variant === 7) {
+            stageName = '7. Башни с курантами';
+            levelWidth = 3150;
+            roofs.push(
+                { x: 20, y: 330, w: 240, h: 110, ice: false },
+                { x: 350, y: 200, w: 230, h: 240, ice: false },
+                { x: 940, y: 290, w: 350, h: 150, ice: true },
+                { x: 1380, y: 180, w: 260, h: 260, ice: false },
+                { x: 2010, y: 320, w: 360, h: 120, ice: true },
+                { x: 2700, y: 230, w: 400, h: 210, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 570, y1: 120, x2: 945, y2: 205 },
+                { x1: 1630, y1: 105, x2: 2015, y2: 235 },
+                { x1: 2360, y1: 235, x2: 2705, y2: 155 }
+            );
+            icicles.push({ x: 755, y: 75, h: 115 }, { x: 1820, y: 80, h: 120 }, { x: 2530, y: 95, h: 110 });
+            chimneys.push(
+                { x: 205, y: 290, w: 34, h: 40, timer: 0, period: 130, active: true },
+                { x: 1230, y: 250, w: 34, h: 40, timer: 45, period: 130, active: true },
+                { x: 2310, y: 280, w: 34, h: 40, timer: 85, period: 130, active: false }
+            );
+            windows.push({ x: 1100, y: 330, timer: 10, period: 100 }, { x: 2180, y: 355, timer: 50, period: 100 });
+            dogs.push(
+                { x: 1100, y: 290, x1: 960, x2: 1190, dir: 1, speed: 2.2, distracted: 0 },
+                { x: 1500, y: 180, x1: 1400, x2: 1610, dir: -1, speed: 2.2, distracted: 0 },
+                { x: 2180, y: 320, x1: 2030, x2: 2270, dir: 1, speed: 2.3, distracted: 0 }
+            );
+            pickups.push(
+                { x: 460, y: 165, type: 'monkey', taken: false },
+                { x: 1090, y: 255, type: 'monkey', taken: false },
+                { x: 1510, y: 145, type: 'gift', taken: false },
+                { x: 2170, y: 285, type: 'monkey', taken: false }
+            );
+
+        } else {
+            stageName = '8. Окраина Ктограда';
+            levelWidth = 3300;
+            roofs.push(
+                { x: 20, y: 320, w: 250, h: 120, ice: true },
+                { x: 610, y: 240, w: 280, h: 200, ice: false },
+                { x: 980, y: 330, w: 360, h: 110, ice: true },
+                { x: 1430, y: 200, w: 260, h: 240, ice: false },
+                { x: 2050, y: 290, w: 370, h: 150, ice: true },
+                { x: 2780, y: 220, w: 440, h: 220, ice: false, finish: true }
+            );
+            ziplines.push(
+                { x1: 260, y1: 245, x2: 615, y2: 185 },
+                { x1: 1680, y1: 145, x2: 2055, y2: 220 },
+                { x1: 2410, y1: 215, x2: 2785, y2: 165 }
+            );
+            icicles.push({ x: 435, y: 120, h: 85 }, { x: 1865, y: 100, h: 85 }, { x: 2595, y: 110, h: 85 });
+            chimneys.push(
+                { x: 830, y: 200, w: 34, h: 40, timer: 10, period: 125, active: true },
+                { x: 1280, y: 290, w: 34, h: 40, timer: 55, period: 125, active: true },
+                { x: 2360, y: 250, w: 34, h: 40, timer: 95, period: 125, active: false }
+            );
+            windows.push(
+                { x: 740, y: 280, timer: 10, period: 95 },
+                { x: 1150, y: 365, timer: 40, period: 95 },
+                { x: 2220, y: 330, timer: 70, period: 95 }
+            );
+            dogs.push(
+                { x: 1150, y: 330, x1: 1000, x2: 1240, dir: 1, speed: 2.3, distracted: 0 },
+                { x: 1550, y: 200, x1: 1450, x2: 1660, dir: -1, speed: 2.3, distracted: 0 },
+                { x: 2220, y: 290, x1: 2070, x2: 2320, dir: 1, speed: 2.4, distracted: 0 }
+            );
+            pickups.push(
+                { x: 740, y: 205, type: 'monkey', taken: false },
+                { x: 1140, y: 295, type: 'monkey', taken: false },
+                { x: 1560, y: 165, type: 'gift', taken: false },
+                { x: 2220, y: 255, type: 'monkey', taken: false }
+            );
+        }
+    }
+
+    function doJump() {
+        if (gameState !== 'playing') return;
+        if (player.onZipline) {
+            player.onZipline = null;
+            player.vy = -10.5;
+            return;
+        }
+        if (player.onIcicle) {
+            player.onIcicle = null;
+            player.vy = -11.0;
+            player.vx = player.facing * 4.5;
+            return;
+        }
+        if (player.grounded) {
+            player.vy = -11.8;
+            player.grounded = false;
+        }
+    }
+
+    function useMonkeyGadget() {
+        if (gameState !== 'playing') return;
+        if (player.monkeys <= 0) {
+            addEffect(player.x, player.y - 18, 'Нет обезьянок!', '#fb923c');
+            return;
+        }
+        player.monkeys--;
+        activeMonkeys.push({
+            x: player.x + player.facing * 18,
+            y: player.y + player.h - 14,
+            vx: player.facing * 2.2,
+            life: 240
+        });
+        addEffect(player.x, player.y - 20, '\uD83D\uDC12 Обезьянка запущена!', '#facc15');
+    }
+
+    function startGame() {
+        score = 0;
+        level = 1;
+        gameState = 'playing';
+        effects = [];
+        initLevel(1);
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        keys[e.code] = true;
+
+        if (gameState === 'start' && e.code === 'Space' && !e.repeat) {
+            e.preventDefault();
+            startGame();
+            return;
+        }
+        if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) {
+            e.preventDefault();
+            doJump();
+        }
+        if ((e.code === 'KeyE' || e.code === 'ShiftLeft') && !e.repeat) {
+            e.preventDefault();
+            useMonkeyGadget();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+
+    function bindHoldBtn(id, keyName) {
+        const el = document.getElementById(id);
+        el.addEventListener('mousedown', () => { keys[keyName] = true; });
+        el.addEventListener('mouseup', () => { keys[keyName] = false; });
+        el.addEventListener('mouseleave', () => { keys[keyName] = false; });
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; }, { passive: false });
+        el.addEventListener('touchend', () => { keys[keyName] = false; });
+    }
+    bindHoldBtn('btnLeft', 'ArrowLeft');
+    bindHoldBtn('btnRight', 'ArrowRight');
+
+    document.getElementById('btnJump').addEventListener('mousedown', doJump);
+    document.getElementById('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); doJump(); }, { passive: false });
+    document.getElementById('btnGadget').addEventListener('mousedown', useMonkeyGadget);
+    document.getElementById('btnGadget').addEventListener('touchstart', (e) => { e.preventDefault(); useMonkeyGadget(); }, { passive: false });
+
+    canvas.addEventListener('mousedown', () => {
+        if (gameState === 'start' || gameState === 'gameover') startGame();
+    });
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameState === 'start' || gameState === 'gameover') startGame();
+    }, { passive: false });
+    function hurtPlayer(reason) {
+        if (player.invuln > 0 || gameState !== 'playing') return;
+        player.hp--;
+        player.invuln = 65;
+        player.vy = -6.5;
+        addEffect(player.x, player.y - 16, reason, '#ef4444');
+        if (player.hp <= 0) {
+            triggerGameOver();
+        }
+    }
+
+    function triggerGameOver() {
+        if (gameState === 'gameover') return;
+        gameState = 'gameover';
+        const finalScore = Math.floor(score);
+
+        setTimeout(() => {
+            if (typeof LeaderboardAPI !== 'undefined') {
+                const durationSec = (Date.now() - roundStartTime) / 1000;
+                LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+            } else {
+                alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
+            }
+        }, 700);
+    }
+
+    function update(dt) {
+        for (let i = 0; i < snow.length; i++) {
+            snow[i].y += snow[i].speed * dt;
+            if (snow[i].y > canvas.height) {
+                snow[i].y = 0;
+                snow[i].x = Math.random() * canvas.width;
+            }
+        }
+
+        for (let i = effects.length - 1; i >= 0; i--) {
+            effects[i].y -= 1.0 * dt;
+            effects[i].life -= 0.028 * dt;
+            if (effects[i].life <= 0) effects.splice(i, 1);
+        }
+
+        if (gameState !== 'playing') return;
+
+        if (player.invuln > 0) player.invuln -= dt;
+
+        // 1. Движение по гирлянде-зиплайну
+        if (player.onZipline) {
+            const z = player.onZipline;
+            const len = Math.hypot(z.x2 - z.x1, z.y2 - z.y1);
+            player.zipT += (5.2 * dt) / Math.max(1, len);
+            if (player.zipT >= 1) {
+                player.x = z.x2;
+                player.y = z.y2;
+                player.onZipline = null;
+                player.vy = -3;
+            } else {
+                player.x = z.x1 + (z.x2 - z.x1) * player.zipT - player.w / 2;
+                player.y = z.y1 + (z.y2 - z.y1) * player.zipT;
+                player.vx = 0;
+                player.vy = 0;
+            }
+        } else if (player.onIcicle) {
+            // 2. Удержание за сосульку
+            const ic = player.onIcicle;
+            player.x = ic.x - player.w / 2;
+            if (keys['ArrowUp'] || keys['KeyW']) player.y -= 2.2 * dt;
+            if (keys['ArrowDown'] || keys['KeyS']) player.y += 2.5 * dt;
+            if (keys['ArrowLeft'] || keys['KeyA']) player.facing = -1;
+            if (keys['ArrowRight'] || keys['KeyD']) player.facing = 1;
+            if (player.y < ic.y) player.y = ic.y;
+            if (player.y > ic.y + ic.h - 10) player.onIcicle = null;
+        } else {
+            // 3. Обычное движение по крышам и в воздухе
+            let moveDir = 0;
+            if (keys['ArrowLeft'] || keys['KeyA']) { moveDir -= 1; player.facing = -1; }
+            if (keys['ArrowRight'] || keys['KeyD']) { moveDir += 1; player.facing = 1; }
+
+            const targetVx = moveDir * 4.2;
+            const accel = player.onIce ? 0.08 : 0.35;
+            player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
+
+            player.vy += 0.55 * dt;
+            const prevBottom = player.y + player.h;
+            player.x += player.vx * dt;
+            player.y += player.vy * dt;
+
+            if (player.x < 10) player.x = 10;
+
+            player.grounded = false;
+            player.onIce = false;
+
+            for (let i = 0; i < roofs.length; i++) {
+                const r = roofs[i];
+                if (
+                    player.vy >= 0 &&
+                    prevBottom <= r.y + 12 &&
+                    player.y + player.h >= r.y &&
+                    player.x + player.w - 4 > r.x &&
+                    player.x + 4 < r.x + r.w
+                ) {
+                    player.y = r.y - player.h;
+                    player.vy = 0;
+                    player.grounded = true;
+                    player.onIce = r.ice;
+
+                    if (r.finish) {
+                        const sec = (Date.now() - levelStartTime) / 1000;
+                        const speedBonus = Math.max(0, Math.round((45 - sec) * 5));
+                        score += 150 + speedBonus;
+                        addEffect(player.x, player.y - 25, `КРЫША ПРОЙДЕНА! +${150 + speedBonus}`, '#4ade80');
+                        level++;
+                        initLevel(level);
+                        return;
+                    }
+                }
+            }
+
+            if (player.vy > -2) {
+                for (let i = 0; i < ziplines.length; i++) {
+                    const z = ziplines[i];
+                    const px = player.x + player.w / 2;
+                    if (px >= z.x1 && px <= z.x2) {
+                        const t = (px - z.x1) / (z.x2 - z.x1);
+                        const zy = z.y1 + (z.y2 - z.y1) * t;
+                        if (Math.abs(player.y - zy) < 16) {
+                            player.onZipline = z;
+                            player.zipT = t;
+                            addEffect(px, zy - 12, 'Скользим!', '#facc15');
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!player.onZipline && !player.grounded) {
+                for (let i = 0; i < icicles.length; i++) {
+                    const ic = icicles[i];
+                    const px = player.x + player.w / 2;
+                    if (Math.abs(px - ic.x) < 14 && player.y + player.h > ic.y && player.y < ic.y + ic.h) {
+                        player.onIcicle = ic;
+                        player.vx = 0;
+                        player.vy = 0;
+                        break;
+                    }
+                }
+            }
+        }
+        if (player.y > canvas.height + 30) {
+            triggerGameOver();
+            return;
+        }
+
+        // Дымоходы с горячим паром
+        for (let i = 0; i < chimneys.length; i++) {
+            const c = chimneys[i];
+            c.timer = (c.timer + dt) % c.period;
+            c.active = c.timer < c.period * 0.65;
+
+            if (c.active) {
+                const px = player.x + player.w / 2;
+                if (Math.abs(px - (c.x + c.w / 2)) < 22 && player.y + player.h <= c.y + 5 && player.y + player.h >= c.y - 135) {
+                    if (player.y + player.h > c.y - 16) {
+                        hurtPlayer('Горячий пар!');
+                    } else {
+                        player.vy = -8.8;
+                        player.grounded = false;
+                    }
+                }
+            }
+        }
+
+        // Окна со снежками
+        for (let i = 0; i < windows.length; i++) {
+            const w = windows[i];
+            w.timer += dt;
+            if (w.timer >= w.period) {
+                w.timer = 0;
+                const dir = player.x < w.x ? -1 : 1;
+                snowballs.push({ x: w.x, y: w.y, vx: dir * 4.2, vy: -4.2, r: 7 });
+            }
+        }
+
+        for (let i = snowballs.length - 1; i >= 0; i--) {
+            const sb = snowballs[i];
+            sb.x += sb.vx * dt;
+            sb.y += sb.vy * dt;
+            sb.vy += 0.14 * dt;
+
+            if (Math.hypot(sb.x - (player.x + player.w / 2), sb.y - (player.y + player.h / 2)) < sb.r + 14) {
+                hurtPlayer('Снежок!');
+                snowballs.splice(i, 1);
+                continue;
+            }
+            if (sb.y > canvas.height + 20) snowballs.splice(i, 1);
+        }
+
+        // Заводные обезьянки
+        for (let i = activeMonkeys.length - 1; i >= 0; i--) {
+            const m = activeMonkeys[i];
+            m.x += m.vx * dt;
+            m.life -= dt;
+            if (m.life <= 0) activeMonkeys.splice(i, 1);
+        }
+
+        // Сторожевые псы на крышах
+        for (let i = 0; i < dogs.length; i++) {
+            const d = dogs[i];
+            let targetMonkey = null;
+            for (let j = 0; j < activeMonkeys.length; j++) {
+                if (Math.abs(activeMonkeys[j].x - d.x) < 190 && Math.abs(activeMonkeys[j].y - d.y) < 55) {
+                    targetMonkey = activeMonkeys[j];
+                    break;
+                }
+            }
+
+            if (targetMonkey) {
+                d.distracted = 20;
+                const dirToM = targetMonkey.x > d.x ? 1 : -1;
+                d.x += dirToM * (d.speed + 0.8) * dt;
+            } else {
+                if (d.distracted > 0) d.distracted -= dt;
+                d.x += d.dir * d.speed * dt;
+                if (d.x >= d.x2) { d.x = d.x2; d.dir = -1; }
+                if (d.x <= d.x1) { d.x = d.x1; d.dir = 1; }
+
+                if (d.distracted <= 0 && Math.hypot(d.x - (player.x + player.w / 2), (d.y - 12) - (player.y + player.h / 2)) < 24) {
+                    hurtPlayer('Укус пса!');
+                }
+            }
+        }
+
+        // Подбор подарков и обезьянок
+        for (let i = 0; i < pickups.length; i++) {
+            const p = pickups[i];
+            if (!p.taken && Math.hypot(p.x - (player.x + player.w / 2), p.y - (player.y + player.h / 2)) < 24) {
+                p.taken = true;
+                if (p.type === 'monkey') {
+                    player.monkeys++;
+                    score += 30;
+                    addEffect(p.x, p.y - 12, '+1 Обезьянка!', '#facc15');
+                } else {
+                    score += 60;
+                    addEffect(p.x, p.y - 12, '+60!', '#4ade80');
+                }
+            }
+        }
+
+        // Плавное слежение камеры
+        const targetCam = Math.max(0, Math.min(levelWidth - canvas.width, player.x - 220));
+        cameraX += (targetCam - cameraX) * Math.min(1, 0.15 * dt);
+    }
+
+    function drawWorld() {
+        ctx.save();
+        ctx.translate(-cameraX, 0);
+
+        // Натянутые гирлянды (зиплайны)
+        for (let i = 0; i < ziplines.length; i++) {
+            const z = ziplines[i];
+            ctx.strokeStyle = '#15803d';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(z.x1, z.y1);
+            ctx.lineTo(z.x2, z.y2);
+            ctx.stroke();
+
+            for (let k = 0; k <= 8; k++) {
+                const t = k / 8;
+                const lx = z.x1 + (z.x2 - z.x1) * t;
+                const ly = z.y1 + (z.y2 - z.y1) * t;
+                ctx.fillStyle = k % 2 === 0 ? '#facc15' : '#ef4444';
+                ctx.beginPath();
+                ctx.arc(lx, ly + 3, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Сосульки
+        for (let i = 0; i < icicles.length; i++) {
+            const ic = icicles[i];
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.moveTo(ic.x - 8, ic.y);
+            ctx.lineTo(ic.x + 8, ic.y);
+            ctx.lineTo(ic.x, ic.y + ic.h);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Крыши домов
+        for (let i = 0; i < roofs.length; i++) {
+            const r = roofs[i];
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(r.x, r.y, r.w, r.h);
+
+            // Снежный или ледяной слой сверху крыши
+            ctx.fillStyle = r.ice ? '#38bdf8' : '#f8fafc';
+            ctx.fillRect(r.x - 3, r.y - 4, r.w + 6, 10);
+
+            if (r.finish) {
+                // Флаг выхода из Ктограда на последней крыше
+                const fx = r.x + r.w - 65;
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(fx, r.y - 55, 4, 55);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(fx + 4, r.y - 55, 38, 22);
+                ctx.fillStyle = '#070d19';
+                ctx.font = 'bold 10px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('ВЫХОД', fx + 23, r.y - 41);
+            }
+        }
+
+        // Дымоходы и пар
+        for (let i = 0; i < chimneys.length; i++) {
+            const c = chimneys[i];
+            ctx.fillStyle = '#991b1b';
+            ctx.fillRect(c.x, c.y, c.w, c.h);
+            ctx.fillStyle = '#fca5a5';
+            ctx.fillRect(c.x - 3, c.y, c.w + 6, 6);
+
+            if (c.active) {
+                ctx.fillStyle = 'rgba(226, 232, 240, 0.32)';
+                ctx.fillRect(c.x - 4, c.y - 135, c.w + 8, 135);
+            }
+        }
+
+        // Окна домов
+        for (let i = 0; i < windows.length; i++) {
+            const w = windows[i];
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(w.x - 14, w.y - 16, 28, 32);
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(w.x - 14, w.y - 16, 28, 32);
+        }
+
+        // Предметы
+        for (let i = 0; i < pickups.length; i++) {
+            const p = pickups[i];
+            if (p.taken) continue;
+            if (p.type === 'monkey') {
+                ctx.fillStyle = '#d97706';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 11px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('\uD83D\uDC12', p.x, p.y + 4);
+            } else {
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(p.x - 10, p.y - 10, 20, 20);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(p.x - 2, p.y - 10, 4, 20);
+            }
+        }
+
+        // Заводные обезьянки в действии
+        for (let i = 0; i < activeMonkeys.length; i++) {
+            const m = activeMonkeys[i];
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, 9, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Сторожевые псы
+        for (let i = 0; i < dogs.length; i++) {
+            const d = dogs[i];
+            ctx.fillStyle = d.distracted > 0 ? '#a855f7' : '#b45309';
+            ctx.fillRect(d.x - 15, d.y - 18, 30, 18);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(d.x - 10, d.y - 20, 20, 4);
+        }
+
+        // Снежки
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < snowballs.length; i++) {
+            const sb = snowballs[i];
+            ctx.beginPath();
+            ctx.arc(sb.x, sb.y, sb.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Гринч
+        if (player.invuln <= 0 || Math.floor(player.invuln / 4) % 2 === 0) {
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(player.x, player.y + 8, player.w, player.h - 8);
+            ctx.beginPath();
+            ctx.arc(player.x + player.w / 2, player.y + 8, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(player.x + 3, player.y + 3);
+            ctx.lineTo(player.x + player.w - 3, player.y + 3);
+            ctx.lineTo(player.x + player.w / 2, player.y - 10);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Всплывающие эффекты
+        for (let i = 0; i < effects.length; i++) {
+            const ef = effects[i];
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ef.life);
+            ctx.fillStyle = ef.color;
+            ctx.font = 'bold 15px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(ef.text, ef.x, ef.y);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let i = 0; i < snow.length; i++) {
+            ctx.beginPath();
+            ctx.arc(snow[i].x, snow[i].y, snow[i].r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        drawWorld();
+
+        // Верхняя панель интерфейса
+        ctx.fillStyle = 'rgba(7, 13, 25, 0.88)';
+        ctx.fillRect(0, 0, canvas.width, 38);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Очки: ${Math.floor(score)}   \u2764 ${player.hp}   \uD83D\uDC12 ${player.monkeys}`, 15, 24);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(stageName, canvas.width - 15, 24);
+
+        if (gameState === 'start') {
+            ctx.fillStyle = 'rgba(7, 13, 25, 0.88)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 28px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ПОБЕГ ИЗ КТОГРАДА', canvas.width / 2, 95);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '15px Arial';
+            ctx.fillText('Проберитесь по крышам ночного города к флагу ВЫХОД.', canvas.width / 2, 145);
+            ctx.fillText('Скользите по гирляндам, карабкайтесь по сосулькам и взлетайте на паре из труб.', canvas.width / 2, 172);
+
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Остерегайтесь скользкого льда, снежков из окон и сторожевых псов!', canvas.width / 2, 212);
+            ctx.fillText('Нажмите E / Shift / кнопку \uD83D\uDC12, чтобы запустить заводную обезьянку и отвлечь пса.', canvas.width / 2, 238);
+
+            ctx.fillStyle = '#4ade80';
+            ctx.font = 'bold 19px Arial';
+            ctx.fillText('Нажмите ПРОБЕЛ или кликните, чтобы начать побег!', canvas.width / 2, 315);
+        }
+
+        if (gameState === 'gameover') {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 34px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('ПОБЕГ НЕ УДАЛСЯ!', canvas.width / 2, canvas.height / 2 - 35);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Итоговый счёт: ${Math.floor(score)}`, canvas.width / 2, canvas.height / 2 + 10);
+
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#aaaaaa';
+            ctx.fillText('Кликните по экрану, чтобы попробовать снова', canvas.width / 2, canvas.height / 2 + 52);
+        }
+    }
+
+    initLevel(1);
+
+    let lastFrameTime = performance.now();
+    function loop(now) {
+        const dt = Math.min(3, (now - lastFrameTime) / 16.67);
+        lastFrameTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+</script>
+</body>
+</html>
