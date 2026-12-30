@@ -179,21 +179,39 @@ function isLeaderboardModalOpen() {
   return false;
 }
 
-function hideAddressBar() {
+/*function hideAddressBar() {
   if (window.innerHeight <= 460 || window.innerWidth <= 900) {
     setTimeout(() => window.scrollTo(0, 1), 60);
   }
+}*/
+
+// Переход в полноэкранный режим на мобильных в горизонтальной ориентации
+function enterMobileFullscreen() {
+  const isLandscapeMobile = window.innerHeight <= 460 && window.innerWidth > window.innerHeight;
+  if (!isLandscapeMobile) return;
+
+  const docEl = document.documentElement;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (docEl.requestFullscreen) {
+      docEl.requestFullscreen().catch(() => {});
+    } else if (docEl.webkitRequestFullscreen) {
+      docEl.webkitRequestFullscreen();
+    }
+  }
 }
 
-window.addEventListener('orientationchange', hideAddressBar);
+// Заменяем старый вызов hideAddressBar() внутри handleActionDown() на enterMobileFullscreen()
+
+
+/*window.addEventListener('orientationchange', hideAddressBar);
 window.addEventListener('resize', () => {
   if (window.innerHeight <= 460) hideAddressBar();
-});
+});*/
 
 function handleActionDown() {
   if (isLeaderboardModalOpen()) return;
 
-  hideAddressBar();
+  enterMobileFullscreen();
 
   if (!isGameStarted) {
     isGameStarted = true;
