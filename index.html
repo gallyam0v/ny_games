@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Новогодний Игровой Календарь — 16 Игр</title>
+    <title>Новогодний Игровой Календарь</title>
     <style>
         * {
             box-sizing: border-box;
@@ -136,7 +136,7 @@
             opacity: 0.4;
             pointer-events: none;
         }
-        /* Затемнение и сам символ замка 🔒 (через Unicode-код \1F512) */
+        /* Затемнение и сам символ замка ? (через Unicode-код \1F512) */
         .card.locked::before {
             content: "\1F512";
             position: absolute;
@@ -269,7 +269,7 @@
     <section class="global-lb-card">
         <div class="global-lb-header">
             <div class="global-lb-title-wrap">
-                <span class="global-lb-badge">🏆 ТОП ИГРОКОВ</span>
+                <span class="global-lb-badge">? ТОП ИГРОКОВ</span>
                 <div>
                     <h2 class="global-lb-title">Общий зачёт портала</h2>
                     <div class="global-lb-subtitle">Сумма очков за все новогодние игры</div>
@@ -502,7 +502,7 @@
         </a>
 
         <!-- Игра 16 (ПРИМЕР ЗАГЛУШКИ С ЗАМОЧКОМ — уберите класс locked и блок lock-overlay, чтобы открыть) -->
-        <a href="NY_16_Оленья_упряжка.html" class="card locked">
+        <a href="NY_16_Оленья_упряжка.html" class="card">
             <div class="card-content">
                 <div class="card-header">
                     <span class="game-num">Игра №16</span>
@@ -514,6 +514,44 @@
             </div>
         </a>
 
+        <!-- Игра 17 -->
+        <a href="NY_17_Гринч_охотник_за_подарками.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №17</span>
+                    <span class="style-tag">Стелс / Stealth Arcade</span>
+                </div>
+                <h2>Гринч охотник за подарками</h2>
+                <p class="desc">Проберитесь в роли Гринча в дома Ктограда, вынесите подарки и ёлки, избегая фонариков и маскируясь под ёлку.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Скрытное передвижение с маскировкой и бонусом за скорость.</div>
+            </div>
+        </a>
+
+        <!-- Игра 18 -->
+        <a href="NY_18_Побег_из_Ктограда.html" class="card">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №18</span>
+                    <span class="style-tag">Платформер / Parkour</span>
+                </div>
+                <h2>Побег из Ктограда</h2>
+                <p class="desc">Выбирайтесь в роли Гринча по крышам города, скользите по гирляндам, взлетайте на паре из труб и отвлекайте псов обезьянками.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Платформер по крышам с зиплайнами, потоками пара и гаджетами.</div>
+            </div>
+        </a>
+
+        <!-- Игра 19 -->
+        <a href="NY_19_Карта_мародеров.html" class="card locked">
+            <div class="card-content">
+                <div class="card-header">
+                    <span class="game-num">Игра №19</span>
+                    <span class="style-tag">Стелс / Карта Мародёров</span>
+                </div>
+                <h2>Карта Мародёров</h2>
+                <p class="desc">Прокрадитесь в роли Гарри Поттера по 5 этажам ночного Хогвартса, соберите 7 артефактов под Мантией-невидимкой и обойдите патрули.</p>
+                <div class="mechanic-box"><strong>Механика:</strong> Отслеживание шагов на пергаменте с Мантией и хлопушками.</div>
+            </div>
+        </a>
     </div>
 </div>
 
