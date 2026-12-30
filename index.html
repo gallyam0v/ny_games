@@ -358,6 +358,58 @@
 			text-align: center;
 		}
 
+	/* === БЛОКИРОВКА ПЛИТКИ БОССА (класс .locked) === */
+	.card.boss-card.locked {
+		cursor: not-allowed;
+		pointer-events: none;
+		border-color: rgba(148, 163, 184, 0.25);
+		box-shadow: none;
+		transform: none;
+	}
+
+	.card.boss-card.locked .card-content {
+		filter: blur(3px) grayscale(75%);
+		opacity: 0.35;
+		pointer-events: none;
+	}
+
+	/* Затемнение и иконка замка 🔒 (\1F512) */
+	.card.boss-card.locked::before {
+		content: "\1F512";
+		position: absolute;
+		inset: 0;
+		background: rgba(9, 17, 30, 0.72);
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		padding-bottom: 44px;
+		font-size: 46px;
+		z-index: 2;
+		text-shadow: 0 0 15px rgba(255, 209, 102, 0.5);
+	}
+
+	/* Переопределяем блик ::after на надпись под замком */
+	.card.boss-card.locked::after {
+		content: "ФИНАЛЬНЫЙ БОСС ЗАКРЫТ\AСкоро откроется";
+		white-space: pre-wrap;
+		position: absolute;
+		top: 56%;
+		left: 0;
+		right: 0;
+		width: auto;
+		height: auto;
+		background: none;
+		transform: none;
+		transition: none;
+		text-align: center;
+		color: #ffd166;
+		font-weight: bold;
+		font-size: 1rem;
+		line-height: 1.45;
+		z-index: 3;
+		text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+	}
+
 
         @media (max-width: 580px) {
             header h1 { font-size: 1.8rem; }
@@ -679,7 +731,7 @@
         </a>
 
         <!-- Игра-Босс: Новогодний Geometry Dash -->
-        <a href="NY_21_Geometry_Dash.html" class="card boss-card">
+        <a href="NY_21_Geometry_Dash.html" class="card boss-card locked">
             <div class="card-content boss-layout">
                 <div class="boss-info">
                     <div class="card-header">
