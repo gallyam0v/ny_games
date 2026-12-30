@@ -255,6 +255,12 @@ canvas {
 
 /* === АДАПТАЦИЯ ПОД ГОРИЗОНТАЛЬНЫЙ РЕЖИМ СМАРТФОНА (высота экрана ≤ 460px) === */
 @media (max-height: 460px) {
+  html, body {
+    height: auto;
+    min-height: calc(100dvh + 2px); /* +2px позволяют браузеру свернуть адресную строку */
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
   body {
     padding: 4px 8px;
     justify-content: flex-start;
@@ -270,10 +276,9 @@ canvas {
     margin-bottom: 4px;
     gap: 6px;
     flex-wrap: nowrap;
-    max-width: calc(100vw - 185px); /* Место по бокам для кнопок Меню и Рекордов */
+    max-width: calc(100vw - 185px);
     overflow-x: auto;
   }
-  /* Скрываем лишние текстовые подписи в горизонтальном режиме для экономии места */
   .selector-group label,
   .selector-group > span:first-child {
     display: none;
@@ -293,11 +298,12 @@ canvas {
     white-space: nowrap;
   }
   .controls {
-    display: none; /* Скрываем нижние подсказки клавиатуры */
+    display: none;
   }
   canvas {
     border-width: 2px;
-    max-height: calc(100dvh - 44px);
+    max-height: calc(100dvh - 42px);
   }
 }
+
 

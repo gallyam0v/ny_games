@@ -1,11 +1,11 @@
-﻿const GAME_ID = 'geometry_dash'; // Укажите нужный ID для leaderboard.js (например, 'game_2')
+﻿const GAME_ID = 'geometry_dash'; // Укажите нужный ID для leaderboard.js
 let roundStartTime = Date.now();
 let canRestart = false;
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// Константы физики
+// Константы физики (для строгого шага 60 FPS)
 const GRAVITY = 0.72;
 const JUMP_FORCE = -12.5;
 const PAD_FORCE = -17.5;
@@ -34,8 +34,6 @@ if (bestProgress.length < LEVELS.length) {
   bestProgress = bestProgress.concat(Array(LEVELS.length - bestProgress.length).fill(0));
 }
 
-// Подсчёт общего счёта (Total Score) по всем 10 уровням:
-// 1% = 10 очков + 500 бонусных очков за полное прохождение (100%)
 function calculateTotalScore() {
   let total = 0;
   for (let pct of bestProgress) {
@@ -50,7 +48,6 @@ function updateTotalScoreUI() {
   if (el) el.textContent = calculateTotalScore();
 }
 
-// Функции боковой панели рекордов (аналогично "Ловцу подарков")
 function updateSideLeaderboard() {
   if (typeof LeaderboardAPI !== 'undefined') {
     LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
@@ -65,7 +62,7 @@ function toggleLeaderboard() {
   }
 }
 
-// Заполнение выпадающего списка уровней с отображением лучшего %
+// Заполнение списка уровней
 const levelSelect = document.getElementById('levelSelect');
 function renderLevelOptions() {
   levelSelect.innerHTML = '';
@@ -92,7 +89,7 @@ levelSelect.addEventListener('change', (e) => {
   levelSelect.blur();
 });
 
-// Переключение новогодних скинов
+// Переключение скинов
 document.querySelectorAll('.skin-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.skin-btn').forEach(b => b.classList.remove('active'));
@@ -111,7 +108,7 @@ const snowflakes = Array.from({ length: 65 }, () => ({
   speedX: (Math.random() - 0.5) * 0.8
 }));
 
-// Ёлочки на заднем плане (параллакс)
+// Координаты фоновых ёлочек
 const bgTrees = [100, 350, 620, 820];
 
 // Состояние игрока
@@ -169,16 +166,46 @@ function resetGame() {
   }
 }
 
+function isLeaderboardModalOpen() {
+  const lbPanel = document.getElementById('lbPanel');
+  if (lbPanel && lbPanel.classList.contains('open')) return true;
+
+  const modals = document.querySelectorAll('[id*="modal"], [class*="modal"], [id*="leaderboard-overlay"]');
+  for (let m of modals) {
+    if (m.id !== 'lbPanel' && m.offsetParent !== null && getComputedStyle(m).display !== 'none') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hideAddressBar() {
+  if (window.innerHeight <= 460 || window.innerWidth <= 900) {
+    setTimeout(() => window.scrollTo(0, 1), 60);
+  }
+}
+
+window.addEventListener('orientationchange', hideAddressBar);
+window.addEventListener('resize', () => {
+  if (window.innerHeight <= 460) hideAddressBar();
+});
+
 function handleActionDown() {
+  if (isLeaderboardModalOpen()) return;
+
+  hideAddressBar();
+
   if (!isGameStarted) {
-	window.scrollTo(0, 1);
     isGameStarted = true;
     roundStartTime = Date.now();
     sound.startMusic(currentLevelIndex);
     return;
   }
+
   if (isGameOver || isWin) {
-    if (!canRestart) return; // Блокируем случайный рестарт до появления модалки
+    if (!canRestart) return;
+    canRestart = false;
+
     if (isWin && currentLevelIndex < LEVELS.length - 1) {
       currentLevelIndex++;
       currentLevel = LEVELS[currentLevelIndex];
@@ -192,6 +219,7 @@ function handleActionDown() {
     resetGame();
     return;
   }
+
   if (player.mode === 'cube' && player.grounded) {
     player.vy = JUMP_FORCE * player.gravityDir;
     player.grounded = false;
@@ -201,9 +229,9 @@ function handleActionDown() {
   }
 }
 
-// Управление (игнорируем, если пользователь вводит имя в модальном окне рекордов)
+// Управление с клавиатуры
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (['INPUT', 'TEXTAREA'].includes(e.target.tagName) || isLeaderboardModalOpen()) return;
 
   if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
     e.preventDefault();
@@ -211,6 +239,8 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) handleActionDown();
   }
   if (e.code === 'KeyR') {
+    if ((isGameOver || isWin) && !canRestart) return;
+    canRestart = false;
     attempts++;
     isGameStarted = true;
     resetGame();
@@ -229,6 +259,7 @@ window.addEventListener('keyup', (e) => {
 });
 
 canvas.addEventListener('mousedown', (e) => {
+  if (isLeaderboardModalOpen()) return;
   if (e.button === 0) {
     isHoldingJump = true;
     handleActionDown();
@@ -237,9 +268,9 @@ canvas.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mouseup', () => isHoldingJump = false);
 
-// Сенсорное управление по всей области экрана (кроме кнопок и меню)
 document.addEventListener('touchstart', (e) => {
-  if (e.target.closest('button, select, a, .leaderboard-panel')) return;
+  if (isLeaderboardModalOpen()) return;
+  if (e.target.closest('button, select, a, input, .leaderboard-panel')) return;
   e.preventDefault();
   isHoldingJump = true;
   handleActionDown();
@@ -248,12 +279,10 @@ document.addEventListener('touchstart', (e) => {
 document.addEventListener('touchend', () => {
   isHoldingJump = false;
 });
-
-
 function update() {
   frameCount++;
 
-  // Анимация снега
+  // Анимация снега (без dt — работает плавно и без NaN)
   for (let s of snowflakes) {
     s.y += s.speedY;
     s.x += s.speedX - (isGameStarted && !isGameOver && !isWin ? 1.5 : 0);
@@ -297,7 +326,7 @@ function update() {
     });
   }
 
-  // Физика движения
+  // Физика движения (строгий шаг 60 FPS)
   if (player.mode === 'cube') {
     player.vy += GRAVITY * player.gravityDir;
     player.y += player.vy;
@@ -331,6 +360,7 @@ function update() {
     player.vy = 0;
     if (player.gravityDir === -1 || player.mode === 'ship') player.grounded = true;
   }
+
   // Проверка столкновений с объектами уровня
   for (let i = 0; i < currentLevel.objects.length; i++) {
     let obj = currentLevel.objects[i];
@@ -362,7 +392,7 @@ function update() {
       }
     }
 
-    // Блоки (ледяные платформы)
+    // Блоки (ледяные платформы со снежной шапкой)
     if (obj.type === 'block') {
       let blockY = obj.ceiling ? CEILING_Y : GROUND_Y - obj.h;
 
@@ -372,6 +402,7 @@ function update() {
         player.y + player.size > blockY &&
         player.y < blockY + obj.h
       ) {
+        // Исправлено: вычитаем player.vy без dt, чтобы посадка на блок работала точно
         let prevY = player.y - player.vy;
 
         if (prevY + player.size <= blockY + 14 && player.vy >= 0) {
@@ -446,28 +477,28 @@ function update() {
   }
 }
 
-// Сохранение прогресса и отправка рекорда в LeaderboardAPI
-function saveAndSubmitRecord(currentPct, isVictory) {
-  let isNewRecord = false;
+// Сохранение прогресса и показ окна рекордов только при росте Total Score
+function saveAndSubmitRecord(currentPct) {
+  const prevTotalScore = calculateTotalScore();
+
   if (currentPct > bestProgress[currentLevelIndex]) {
     bestProgress[currentLevelIndex] = currentPct;
     localStorage.setItem('gd_xmas_progress', JSON.stringify(bestProgress));
     renderLevelOptions();
     updateTotalScoreUI();
-    isNewRecord = true;
   }
 
-  const totalScore = calculateTotalScore();
+  const newTotalScore = calculateTotalScore();
+  const isScoreIncreased = newTotalScore > prevTotalScore;
 
   setTimeout(() => {
     canRestart = true;
-    // Показываем модальное окно рекордов при победе или новом рекорде на уровне
-    if ((isVictory || isNewRecord) && totalScore > 0) {
+    if (isScoreIncreased) {
       if (typeof LeaderboardAPI !== 'undefined') {
         const durationSec = (Date.now() - roundStartTime) / 1000;
-        LeaderboardAPI.showGameOverModal(GAME_ID, totalScore, durationSec);
+        LeaderboardAPI.showGameOverModal(GAME_ID, Math.floor(newTotalScore), durationSec);
       } else {
-        alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу.');
+        alert('Файл leaderboard.js не загрузился! Проверьте путь к файлу или хостинг.');
       }
     }
   }, 700);
@@ -476,13 +507,12 @@ function saveAndSubmitRecord(currentPct, isVictory) {
 function triggerWin() {
   if (isWin) return;
   isWin = true;
-  distance = currentLevel.length; // Фиксируем точные 100% на финише
+  distance = currentLevel.length;
   sound.stopMusic();
   sound.playWin();
   spawnParticles(player.x + 18, player.y + 18, '#ffd700', 50);
-  saveAndSubmitRecord(100, true);
+  saveAndSubmitRecord(100);
 }
-
 
 function die() {
   if (isGameOver) return;
@@ -492,7 +522,7 @@ function die() {
   spawnParticles(player.x + player.size / 2, player.y + player.size / 2, '#e63946', 40);
 
   const currentPct = Math.min(99, Math.floor((distance / currentLevel.length) * 100));
-  saveAndSubmitRecord(currentPct, false);
+  saveAndSubmitRecord(currentPct);
 }
 // Отрисовка выбранного новогоднего скина
 function drawPlayerSkin(size) {
@@ -735,7 +765,6 @@ function draw() {
   ctx.textAlign = 'right';
   ctx.fillText(`${Math.floor(progress * 100)}%`, 785, 26);
 
-
   // Экраны состояния
   ctx.textAlign = 'center';
   if (!isGameStarted) {
@@ -773,10 +802,24 @@ function draw() {
   }
 }
 
-function loop() {
-  update();
+// Цикл с фиксированным физическим шагом (60 FPS) без рывков
+const FIXED_STEP = 1000 / 60;
+let lastFrameTime = performance.now();
+let accumulator = 0;
+
+function loop(now) {
+  const frameTime = Math.min(100, now - lastFrameTime);
+  lastFrameTime = now;
+  accumulator += frameTime;
+
+  while (accumulator >= FIXED_STEP) {
+    update();
+    accumulator -= FIXED_STEP;
+  }
+
   draw();
   requestAnimationFrame(loop);
 }
 
-loop();
+lastFrameTime = performance.now();
+requestAnimationFrame(loop);
