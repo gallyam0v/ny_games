@@ -245,10 +245,135 @@
             background: rgba(255, 209, 102, 0.4);
             border-radius: 3px;
         }
+
+
+		/* === СПЕЦИАЛЬНАЯ ПЛИТКА ИГРЫ-БОССА (GEOMETRY DASH) === */
+		.card.boss-card {
+			grid-column: 1 / -1; /* Растягиваем на всю ширину сетки (4 колонки) */
+			background: linear-gradient(135deg, #1b1138 0%, #0f223d 55%, #2b142c 100%);
+			border: 2px solid #ffd700;
+			box-shadow: 0 0 25px rgba(255, 215, 0, 0.28), inset 0 0 20px rgba(255, 101, 0, 0.15);
+			position: relative;
+			overflow: hidden;
+			transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+		}
+
+		.card.boss-card:hover {
+			transform: translateY(-4px);
+			border-color: #72efdd;
+			box-shadow: 0 10px 35px rgba(255, 215, 0, 0.45), 0 0 20px rgba(114, 239, 221, 0.35);
+		}
+
+		/* Анимированный световой блик при наведении */
+		.card.boss-card::after {
+			content: "";
+			position: absolute;
+			top: -50%;
+			left: -60%;
+			width: 40%;
+			height: 200%;
+			background: linear-gradient(
+				to right,
+				rgba(255, 255, 255, 0) 0%,
+				rgba(255, 215, 0, 0.16) 50%,
+				rgba(255, 255, 255, 0) 100%
+			);
+			transform: rotate(25deg);
+			transition: left 0.65s ease;
+			pointer-events: none;
+		}
+
+		.card.boss-card:hover::after {
+			left: 130%;
+		}
+
+		.boss-layout {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 24px;
+		}
+
+		.boss-info {
+			flex: 1;
+		}
+
+		.boss-card .game-num {
+			background: linear-gradient(90deg, #ffd700, #ff6500);
+			color: #0b192c;
+			font-weight: 800;
+			padding: 3px 10px;
+			border-radius: 6px;
+			letter-spacing: 0.4px;
+		}
+
+		.boss-card .style-tag {
+			border-color: #ffd700;
+			color: #ffd700;
+			background: rgba(255, 215, 0, 0.12);
+		}
+
+		.boss-card h2 {
+			font-size: 1.55em;
+			color: #ffd700;
+			text-shadow: 0 2px 10px rgba(255, 215, 0, 0.35);
+		}
+
+		.boss-card .mechanic-box {
+			border-left: 3px solid #ffd700;
+			background: rgba(0, 0, 0, 0.28);
+		}
+
+		.boss-action {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 10px;
+			min-width: 190px;
+		}
+
+		.boss-play-btn {
+			background: linear-gradient(135deg, #ffd700 0%, #ff6500 100%);
+			color: #0b192c;
+			font-weight: 900;
+			font-size: 15px;
+			padding: 13px 24px;
+			border-radius: 30px;
+			text-transform: uppercase;
+			letter-spacing: 0.8px;
+			box-shadow: 0 4px 18px rgba(255, 101, 0, 0.5);
+			transition: transform 0.2s ease, filter 0.2s ease;
+			text-align: center;
+		}
+
+		.card.boss-card:hover .boss-play-btn {
+			transform: scale(1.05);
+			filter: brightness(1.1);
+		}
+
+		.boss-stats {
+			font-size: 12px;
+			color: #72efdd;
+			font-weight: bold;
+			text-align: center;
+		}
+
+
         @media (max-width: 580px) {
             header h1 { font-size: 1.8rem; }
             .global-lb-card { padding: 14px 16px; }
             .global-lb-title { font-size: 1.05rem; }
+			.boss-layout {
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.boss-action {
+				width: 100%;
+			}
+			.boss-play-btn {
+				width: 100%;
+				box-sizing: border-box;
+			}
         }
 
     </style>
@@ -269,7 +394,7 @@
     <section class="global-lb-card">
         <div class="global-lb-header">
             <div class="global-lb-title-wrap">
-                <span class="global-lb-badge">🏆 ТОП ИГРОКОВ</span>
+                <span class="global-lb-badge">? ТОП ИГРОКОВ</span>
                 <div>
                     <h2 class="global-lb-title">Общий зачёт портала</h2>
                     <div class="global-lb-subtitle">Сумма очков за все новогодние игры</div>
@@ -552,6 +677,27 @@
                 <div class="mechanic-box"><strong>Механика:</strong> Отслеживание шагов на пергаменте с Мантией и хлопушками.</div>
             </div>
         </a>
+
+        <!-- Игра-Босс: Новогодний Geometry Dash -->
+        <a href="NY_21_Geometry_Dash.html" class="card boss-card">
+            <div class="card-content boss-layout">
+                <div class="boss-info">
+                    <div class="card-header">
+                        <span class="game-num">&#128081; ФИНАЛЬНЫЙ БОСС</span>
+                        <span class="style-tag">Ритм-платформер &bull; 10 уровней</span>
+                    </div>
+                    <h2>Новогодний Geometry Dash</h2>
+                    <p class="desc">Главное испытание зимней коллекции! Пройдите 10 музыкальных уровней от &laquo;Снежного старта&raquo; до &laquo;Новогоднего Хардкора&raquo;, меняя облик Санты, Снеговика, Подарка или Эльфа.</p>
+                    <div class="mechanic-box"><strong>Механика:</strong> Прыжки в ритм музыки, золотые батуты, порталы инверсии гравитации и полёт на санях Санты с общим рейтингом (Total Score).</div>
+                </div>
+                <div class="boss-action">
+                    <div class="boss-play-btn">&#9654;&#xFE0E; Играть в финал</div>
+                    <div class="boss-stats">&#127925; 10 треков &bull; &#127877; 4 скина</div>
+                </div>
+            </div>
+        </a>
+
+
     </div>
 </div>
 
