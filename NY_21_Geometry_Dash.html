@@ -1,0 +1,61 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geometry Dash: Новогоднее Издание</title>
+  <link rel="stylesheet" href="gd_style.css">
+</head>
+<body>
+
+  <!-- Кнопка возврата в главное меню -->
+  <a href="index.html" class="menu-back-btn">← В меню</a>
+
+  <!-- Кнопка открытия/скрытия рекордов -->
+  <button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
+  <!-- Скрываемая панель таблицы лидеров -->
+  <div class="leaderboard-panel" id="lbPanel">
+    <div class="leaderboard-header">
+      <h3 class="leaderboard-title">Топ-15 игроков</h3>
+      <div style="display: flex; gap: 6px;">
+        <button class="refresh-btn" onclick="updateSideLeaderboard()" title="Обновить">↻</button>
+        <button class="refresh-btn" onclick="toggleLeaderboard()" title="Закрыть">✕</button>
+      </div>
+    </div>
+    <div id="side-leaderboard-list"></div>
+  </div>
+
+  <div class="top-bar">
+    <div class="selector-group">
+      <label for="levelSelect">🎄 Уровень:</label>
+      <select id="levelSelect"></select>
+    </div>
+
+    <div class="selector-group">
+      <span>🎅 Скин:</span>
+      <button class="skin-btn active" data-skin="santa">Санта</button>
+      <button class="skin-btn" data-skin="snowman">Снеговик</button>
+      <button class="skin-btn" data-skin="gift">Подарок</button>
+      <button class="skin-btn" data-skin="elf">Эльф</button>
+    </div>
+
+    <div class="selector-group total-score-badge">
+      <span>⭐ Общий счёт: <b id="totalScoreDisplay">0</b></span>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+  <div class="controls">
+    <span><span class="key">Пробел</span> / <span class="key">ЛКМ</span> — Прыжок / Полёт</span>
+    <span><span class="key">R</span> — Рестарт</span>
+    <span><span class="key">M</span> — Музыка: <b id="soundStatus">ВКЛ</b></span>
+  </div>
+
+  <script src="leaderboard.js" charset="UTF-8"></script>
+  <script src="gd_audio.js"></script>
+  <script src="gd_levels.js"></script>
+  <script src="gd_game.js"></script>
+</body>
+</html>

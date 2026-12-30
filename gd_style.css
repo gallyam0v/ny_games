@@ -1,0 +1,303 @@
+﻿body {
+  margin: 0;
+  padding: 54px 10px 10px 10px;
+  box-sizing: border-box;
+  background: radial-gradient(circle at center, #102a43 0%, #06111c 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  height: 100dvh;
+  color: #f0f4f8;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  user-select: none;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+/* Кнопка возврата в меню */
+.menu-back-btn {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 1000;
+  background: #0f223d;
+  border: 2px solid #ff6500;
+  color: #ffd166;
+  padding: 6px 13px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: bold;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: background 0.2s, color 0.2s;
+}
+.menu-back-btn:hover {
+  background: #ff6500;
+  color: #fff;
+}
+
+/* Плавающая кнопка рекордов */
+.lb-toggle-btn {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  background: #0f223d;
+  border: 2px solid #ff6500;
+  color: #ffd166;
+  padding: 6px 13px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: background 0.2s, color 0.2s;
+}
+.lb-toggle-btn:hover {
+  background: #ff6500;
+  color: #fff;
+}
+
+/* Выпадающая панель с рекордами */
+.leaderboard-panel {
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  z-index: 1000;
+  width: 290px;
+  max-width: calc(100vw - 20px);
+  background: rgba(15, 34, 61, 0.96);
+  border: 2px solid #ff6500;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  padding: 15px;
+  box-sizing: border-box;
+  display: none;
+  flex-direction: column;
+  max-height: 75vh;
+}
+.leaderboard-panel.open {
+  display: flex;
+}
+.leaderboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+.leaderboard-title {
+  margin: 0;
+  font-size: 16px;
+  color: #ffd166;
+}
+.refresh-btn {
+  background: rgba(255, 101, 0, 0.25);
+  border: 1px solid #ff6500;
+  color: #fff;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.refresh-btn:hover {
+  background: #ff6500;
+}
+#side-leaderboard-list {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 120px;
+}
+
+/* Верхняя панель управления */
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 8px;
+  background: rgba(16, 42, 67, 0.85);
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid #486581;
+  width: 100%;
+  max-width: 800px;
+  box-sizing: border-box;
+}
+
+.selector-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.total-score-badge {
+  background: rgba(255, 101, 0, 0.2);
+  border: 1px solid #ff6500;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: #ffd166;
+}
+
+select {
+  background: #0b192c;
+  color: #66fcf1;
+  border: 1px solid #45a29e;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  outline: none;
+  max-width: 210px;
+}
+
+.skin-btn {
+  background: #0b192c;
+  color: #bcccdc;
+  border: 1px solid #486581;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.skin-btn:hover {
+  background: #1d3557;
+  color: #fff;
+}
+
+.skin-btn.active {
+  background: #e63946;
+  color: #fff;
+  border-color: #ffd700;
+  box-shadow: 0 0 10px rgba(230, 57, 70, 0.6);
+}
+
+/* Игровое поле с жёстким сохранением пропорций 2:1 */
+canvas {
+  border: 3px solid #72efdd;
+  border-radius: 8px;
+  box-shadow: 0 0 30px rgba(114, 239, 221, 0.25);
+  background: linear-gradient(180deg, #091526 0%, #16324f 100%);
+  cursor: pointer;
+  aspect-ratio: 800 / 400;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 175px);
+  object-fit: contain;
+  touch-action: none;
+}
+
+.controls {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #bcccdc;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  text-align: center;
+}
+
+.key {
+  background: #102a43;
+  border: 1px solid #486581;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: #ffd700;
+  font-weight: bold;
+}
+
+/* === АДАПТАЦИЯ ПОД СМАРТФОНЫ (ВЕРТИКАЛЬНО ≤ 580px) === */
+@media (max-width: 580px) {
+  body {
+    padding: 48px 6px 8px 6px;
+  }
+  .top-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .selector-group {
+    font-size: 12px;
+    gap: 4px;
+  }
+  select {
+    max-width: 175px;
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .skin-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  canvas {
+    border-width: 2px;
+    width: 100%;
+    max-height: calc(100dvh - 195px);
+  }
+  .controls {
+    font-size: 11px;
+    gap: 6px 10px;
+  }
+}
+
+/* === АДАПТАЦИЯ ПОД ГОРИЗОНТАЛЬНЫЙ РЕЖИМ СМАРТФОНА (высота экрана ≤ 460px) === */
+@media (max-height: 460px) {
+  body {
+    padding: 4px 8px;
+    justify-content: flex-start;
+  }
+  .menu-back-btn,
+  .lb-toggle-btn {
+    top: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  .top-bar {
+    padding: 3px 8px;
+    margin-bottom: 4px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    max-width: calc(100vw - 185px); /* Место по бокам для кнопок Меню и Рекордов */
+    overflow-x: auto;
+  }
+  /* Скрываем лишние текстовые подписи в горизонтальном режиме для экономии места */
+  .selector-group label,
+  .selector-group > span:first-child {
+    display: none;
+  }
+  select {
+    max-width: 135px;
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+  .skin-btn {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+  .total-score-badge {
+    padding: 3px 7px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .controls {
+    display: none; /* Скрываем нижние подсказки клавиатуры */
+  }
+  canvas {
+    border-width: 2px;
+    max-height: calc(100dvh - 44px);
+  }
+}
+
