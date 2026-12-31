@@ -110,63 +110,80 @@
   }
   #side-leaderboard-list { overflow-y: auto; flex: 1; min-height: 120px; }
 
+  /* Единая компактная верхняя плашка HUD */
   #hud {
     position: fixed;
-    top: 44px;
-    left: 16px;
-    right: 16px;
+    top: 42px;
+    left: 12px;
+    right: 12px;
     z-index: 5;
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
+    justify-content: center;
     pointer-events: none;
     text-shadow: 0 1px 0 rgba(255,255,255,0.4);
   }
 
   .hud-box {
-    background: rgba(244, 231, 206, 0.88);
+    background: rgba(244, 231, 206, 0.9);
     border: 1.5px solid #5c3a21;
-    border-radius: 4px;
-    padding: 6px 12px;
+    border-radius: 6px;
+    padding: 6px 14px;
     box-shadow: 0 2px 8px rgba(44, 34, 24, 0.25);
+    text-align: center;
+    max-width: 100%;
   }
 
-  .hud-title { font-size: 17px; font-weight: 700; letter-spacing: 0.4px; margin: 0; }
-  .hud-sub { font-size: 14px; font-style: italic; margin: 2px 0 0 0; color: #5e1914; }
+  .hud-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    margin: 0;
+  }
 
+  .hud-sub {
+    font-size: 13px;
+    font-style: italic;
+    margin: 2px 0 0 0;
+    color: #5e1914;
+  }
+
+  /* Модальные экраны */
   .overlay {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: 1200;
     background: rgba(36, 25, 16, 0.82);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 16px;
   }
 
   .scroll-card {
-    max-width: 500px;
+    max-width: 480px;
     width: 100%;
     background: radial-gradient(circle, #f6ebd4 0%, #dfc699 100%);
     border: 2px solid #4a2e19;
     outline: 1px solid #4a2e19;
     outline-offset: -6px;
-    padding: 26px 22px;
+    padding: 24px 20px;
     text-align: center;
     box-shadow: 0 12px 35px rgba(0,0,0,0.6);
   }
 
   .scroll-card h1 {
-    font-size: 27px;
+    font-size: 26px;
     margin: 0 0 10px 0;
     color: #4a120e;
     text-transform: uppercase;
-    letter-spacing: 1.4px;
+    letter-spacing: 1.2px;
   }
 
-  .scroll-card p { font-size: 16px; line-height: 1.45; margin: 9px 0; }
+  .scroll-card p {
+    font-size: 16px;
+    line-height: 1.4;
+    margin: 8px 0;
+  }
 
   .ink-btn {
     margin-top: 14px;
@@ -179,14 +196,18 @@
     font-weight: 700;
     cursor: pointer;
     letter-spacing: 0.6px;
+    transition: transform 0.1s, background 0.2s;
   }
-  .ink-btn:hover { background: #6b1b15; }
 
+  .ink-btn:hover { background: #6b1b15; }
+  .ink-btn:active { transform: scale(0.97); }
+
+  /* Нижнее управление и подсказка клавиш */
   #mobile-controls {
     position: fixed;
-    bottom: 16px;
-    left: 16px;
-    right: 16px;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
     z-index: 10;
     display: flex;
     justify-content: space-between;
@@ -196,35 +217,126 @@
 
   .dpad {
     display: grid;
-    grid-template-columns: repeat(3, 46px);
-    grid-template-rows: repeat(3, 46px);
-    gap: 4px;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    gap: 3px;
     pointer-events: auto;
   }
 
   .ctrl-btn {
-    background: rgba(244, 231, 206, 0.82);
+    background: rgba(244, 231, 206, 0.86);
     border: 1.5px solid #4a2e19;
     border-radius: 50%;
     color: #3b2616;
     font-family: inherit;
     font-weight: 700;
-    font-size: 17px;
+    font-size: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 2px 6px rgba(0,0,0,0.25);
   }
-  .ctrl-btn:active, .ctrl-btn.active { background: #4a2e19; color: #f4e7ce; }
 
-  .action-btns { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-  .action-pill { padding: 10px 15px; border-radius: 24px; font-size: 14px; min-width: 145px; }
+  .ctrl-btn:active, .ctrl-btn.active {
+    background: #4a2e19;
+    color: #f4e7ce;
+  }
+
+  .right-controls-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .controls-hint {
+    background: rgba(244, 231, 206, 0.88);
+    border: 1px solid #5c3a21;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-style: italic;
+    color: #4a120e;
+    white-space: nowrap;
+  }
+
+  /* Ровная сетка 2x3 (2 столбца, 3 строки) для правого блока */
+  .action-btns {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .action-pill {
+    padding: 7px 11px;
+    border-radius: 16px;
+    font-size: 13px;
+    min-width: 96px;
+    white-space: nowrap;
+  }
+
+  /* Некликабельный бейдж WASD в общей сетке 2x3 */
+  .wasd-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(244, 231, 206, 0.86);
+	/*rgba(59, 38, 22, 0.12);*/
+    border: 1.5px dashed #5c3a21;
+    color: #4a120e;
+    font-size: 12px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.4px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+
+  /* Адаптация под узкие экраны смартфонов */
+  @media (max-width: 650px) {
+    #hud {
+      top: 40px;
+      left: 8px;
+      right: 8px;
+    }
+    .hud-box {
+      padding: 4px 8px;
+      width: 100%;
+    }
+    .hud-title {
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .hud-sub {
+      font-size: 11.5px;
+      line-height: 1.25;
+    }
+    .controls-hint {
+      display: none; /* На тач-экранах клавиатурная подсказка не нужна */
+    }
+    .dpad {
+      grid-template-columns: repeat(3, 40px);
+      grid-template-rows: repeat(3, 40px);
+    }
+    .action-pill {
+      padding: 6px 9px;
+      font-size: 12px;
+      min-width: 82px;
+    }
+  }
 
   @media (min-width: 850px) {
-    #mobile-controls { opacity: 0.5; }
-    #mobile-controls:hover { opacity: 0.96; }
+    #mobile-controls { opacity: 0.65; }
+    #mobile-controls:hover { opacity: 0.98; }
   }
 </style>
+
+
 </head>
 <body>
 
@@ -257,12 +369,8 @@
 
 <div id="hud">
   <div class="hud-box">
-    <div class="hud-title" id="floor-name">Этаж 1: Главный холл</div>
-    <div class="hud-sub" id="items-status">Артефакты: 0 / 7 | Очки: 0</div>
-  </div>
-  <div class="hud-box" style="text-align: right;">
-    <div class="hud-title" id="mode-status">Люмос | Время этажа: 90 с</div>
-    <div class="hud-sub" id="hint-text">WASD — шаг | Пробел — Карта | E — Мантия | F — Лестница | Q — Хлопушка</div>
+    <div class="hud-title" id="floor-name">Этаж 1: Главный холл и Большой зал</div>
+    <div class="hud-sub" id="items-status">Свитки: 0/7 | Очки: 0 | 🧨 2 | Люмос | 75 с</div>
   </div>
 </div>
 
@@ -272,14 +380,19 @@
     <button class="ctrl-btn" data-key="ArrowLeft">◀</button><div></div><button class="ctrl-btn" data-key="ArrowRight">▶</button>
     <div></div><button class="ctrl-btn" data-key="ArrowDown">▼</button><div></div>
   </div>
-  <div class="action-btns">
-    <button class="ctrl-btn action-pill" id="btn-stairs">Лестница (F)</button>
-    <button class="ctrl-btn action-pill" id="btn-cloak">Мантия-невидимка (E)</button>
-    <button class="ctrl-btn action-pill" id="btn-map">Карта (Пробел)</button>
-    <button class="ctrl-btn action-pill" id="btn-firecracker">Хлопушка (Q)</button>
+  <div class="right-controls-wrap">
+    <div class="action-btns">
+      <div class="wasd-badge">⌨️ WASD — шаг</div>
+	  <button class="ctrl-btn action-pill" data-key="ShiftLeft">🏃 Бег (Shift)</button>
+	  <button class="ctrl-btn action-pill" id="btn-stairs">↕️ Лестница (F)</button>
+      <button class="ctrl-btn action-pill" id="btn-cloak">🧥 Мантия (E)</button>
+      <button class="ctrl-btn action-pill" id="btn-map">🗺️ Карта (Пробел)</button>
+      <button class="ctrl-btn action-pill" id="btn-firecracker">🧨 Хлопушка (Q)</button>
+    </div>
   </div>
-
 </div>
+
+
 
 <div class="overlay" id="start-screen">
   <div class="scroll-card">
@@ -563,7 +676,8 @@ let gameState = 'START';
 let mapOpen = false;
 let lastTime = 0;
 let score = 0;
-let floorTimeLeft = 90;
+const FLOOR_TIME_LIMIT = 90;
+let floorTimeLeft = FLOOR_TIME_LIMIT;
 let stairCooldown = 0;
 
 const player = {
@@ -644,6 +758,12 @@ const SoundFX = {
 };
 
 function startNewRun() {
+
+  for (let k in keys) keys[k] = false;
+  const lbModal = document.getElementById('lb-gameover-modal');
+  if (lbModal) lbModal.remove();
+  document.getElementById('end-screen').style.display = 'none';
+
   inkReveal = 0.05;
   inkClosing = false;
   SoundFX.playRustle();
@@ -651,7 +771,7 @@ function startNewRun() {
   initWorldData();
   roundStartTime = Date.now();
   score = 0;
-  floorTimeLeft = 90;
+  floorTimeLeft = FLOOR_TIME_LIMIT;
   stairCooldown = 0;
   mapOpen = false;
   player.floor = 1;
@@ -759,14 +879,16 @@ function updateHUD() {
   for (let i = 0; i < RELICS.length; i++) {
     if (RELICS[i].collected) collected++;
   }
-  document.getElementById('floor-name').textContent = FLOORS[player.floor].name;
-  document.getElementById('items-status').textContent = `Артефакты: ${collected} / ${RELICS.length} | Очки: ${Math.floor(score)} | Хлопушки: ${player.crackers}`;
-
   const modeLabel = mapOpen
-    ? 'Карта Мародёров'
-    : (player.cloaked ? 'Мантия-невидимка' : 'Люмос');
-  document.getElementById('mode-status').textContent = `${modeLabel} | Время этажа: ${Math.ceil(floorTimeLeft)} с`;
+    ? 'Карта'
+    : (player.cloaked ? 'Мантия' : 'Люмос');
+
+  document.getElementById('floor-name').textContent = FLOORS[player.floor].name;
+  document.getElementById('items-status').textContent =
+    `Свитки: ${collected}/${RELICS.length} | Очки: ${Math.floor(score)} | 🧨 ${player.crackers} | ${modeLabel} | ${Math.ceil(floorTimeLeft)} с`;
 }
+
+
 
 function isWalkable(floorIdx, tx, ty, isGhost) {
   const col = Math.floor(tx);
@@ -831,7 +953,7 @@ function useStairsOrExit() {
     score += Math.round(floorTimeLeft * 2);
     player.floor++;
     player.footprints = [];
-    floorTimeLeft = 90;
+    floorTimeLeft = FLOOR_TIME_LIMIT;
     addFloatingText(player.x, player.y, 'Подъём по лестнице...');
     updateHUD();
     return;
@@ -840,7 +962,7 @@ function useStairsOrExit() {
     score += Math.round(floorTimeLeft * 2);
     player.floor--;
     player.footprints = [];
-    floorTimeLeft = 90;
+    floorTimeLeft = FLOOR_TIME_LIMIT;
     addFloatingText(player.x, player.y, 'Спуск по лестнице...');
     updateHUD();
     return;
@@ -879,11 +1001,19 @@ function endGame(win, reasonText) {
   const desc = document.getElementById('end-desc');
   screen.style.display = 'flex';
 
+  const bestKey = 'best_score_' + GAME_ID;
+  const prevBest = Number(localStorage.getItem(bestKey) || 0);
+  const isNewRecord = finalScore > 0 && finalScore > prevBest;
+
+  if (isNewRecord) {
+    localStorage.setItem(bestKey, String(finalScore));
+  }
+
   if (win) {
     inkClosing = true;
     SoundFX.playChime();
     title.textContent = 'Шалость удалась!';
-    desc.textContent = `Чернила впитались обратно в пергамент! Вы собрали все 7 артефактов и проскользнули в гостиную Гриффиндора. Итоговый счёт: ${finalScore}.`;
+    desc.textContent = `Чернила впитались обратно в пергамент! Вы собрали все 7 артефактов и проскользнули в гостиную Гриффиндора. Итоговый счёт: ${finalScore}${isNewRecord ? ' (Новый рекорд!)' : ''}.`;
   } else {
     SoundFX.playRustle();
     const marauderQuotes = {
@@ -892,18 +1022,23 @@ function endGame(win, reasonText) {
       "Миссис Норрис": "Мистер Бродяга кланяется кошке Миссис Норрис, чей чуткий слух выдал ваши шаги!",
       "Полтергейст Пивз": "Мистер Хвост шлёт привет полтергейсту Пивзу, который с радостью поднял шум на всю башню!"
     };
-    const quote = marauderQuotes[catcherName] || `${reasonText}`;
+    const quote = marauderQuotes[reasonText] || `${reasonText}`;
     title.textContent = 'Вас поймали!';
-    desc.textContent = `${quote} Набрано очков: ${finalScore}.`;
+    desc.textContent = `${quote} Набрано очков: ${finalScore}${isNewRecord ? ' (Новый рекорд!)' : ''}.`;
   }
 
-
-  setTimeout(() => {
-    if (typeof LeaderboardAPI !== 'undefined') {
-      LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
-    }
-  }, 700);
+  if (isNewRecord) {
+    setTimeout(() => {
+      if (typeof LeaderboardAPI !== 'undefined') {
+        LeaderboardAPI.showGameOverModal(GAME_ID, finalScore, durationSec);
+        const modal = document.getElementById('lb-gameover-modal');
+        if (modal) modal.style.zIndex = '1300';
+      }
+    }, 700);
+  }
 }
+
+
 
 function update(dt) {
   if (inkClosing) {
