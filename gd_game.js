@@ -1,4 +1,4 @@
-﻿const GAME_ID = 'geometry_21'; // Укажите нужный ID для leaderboard.js
+﻿const GAME_ID = 'game_21'; // Укажите нужный ID для leaderboard.js
 let roundStartTime = Date.now();
 let canRestart = false;
 
