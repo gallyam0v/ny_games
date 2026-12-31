@@ -164,40 +164,78 @@
             border: 1px dashed rgba(211, 166, 37, 0.45); color: #cbd5e1;
             font-size: 11px; text-align: center; line-height: 1.25; pointer-events: none;
         }
-        @media (max-width: 720px) {
-            .keys-badge { display: none; }
+        /* Скрываем клавиатурную подсказку на всех сенсорных устройствах (смартфонах и планшетах) */
+        @media (hover: none), (pointer: coarse) {
+            .keys-badge { display: none !important; }
         }
 
-        /* Горизонтальный режим на смартфоне: убираем перекрытие и закрепляем кнопки по углам */
+
+        /* Кнопка настроек (появляется только в горизонтальном режиме) */
+        .settings-toggle-btn {
+            display: none;
+        }
+
+        /* Горизонтальный режим на смартфоне */
         @media (orientation: landscape) and (max-height: 540px) {
             body {
                 justify-content: flex-start;
-                padding-top: 42px;
+                padding-top: 40px;
             }
-            .menu-back-btn, .lb-toggle-btn, .fs-toggle-btn {
+            .menu-back-btn, .lb-toggle-btn, .fs-toggle-btn, .settings-toggle-btn {
                 top: 6px;
-                padding: 5px 11px;
+                padding: 5px 10px;
                 font-size: 12px;
             }
-            .fs-toggle-btn { display: inline-block; }
+            .fs-toggle-btn {
+                display: inline-block;
+                left: 38%;
+            }
+            .settings-toggle-btn {
+                display: inline-block;
+                position: fixed;
+                left: 63%;
+                transform: translateX(-50%);
+                z-index: 1000;
+                background: #0f223d;
+                border: 2px solid #ff6500;
+                color: #ffd166;
+                border-radius: 20px;
+                font-weight: bold;
+                cursor: pointer;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            }
             .header-bar { display: none; }
+
+            /* Арена занимает почти всю высоту экрана по центру */
             canvas {
-                max-height: calc(100dvh - 86px);
-                max-width: calc(100vw - 240px);
+                max-height: calc(100dvh - 48px);
+                max-width: calc(100vw - 260px);
             }
+
+            /* Панель настроек превращается в аккуратное всплывающее окно по кнопке ⚙️ */
             .controls {
-                margin-top: 4px;
-                max-width: calc(100vw - 240px);
-                gap: 3px;
-                padding: 0 2px;
+                display: none;
+                position: fixed;
+                top: 42px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: rgba(15, 34, 61, 0.96);
+                border: 2px solid #ff6500;
+                border-radius: 12px;
+                padding: 10px;
+                max-width: 90vw;
+                z-index: 999;
+                gap: 6px;
+                box-shadow: 0 10px 25px rgba(0,0,0,0.85);
             }
-            select.ui-select, button.ui-btn {
-                padding: 3px 5px;
-                font-size: 10.5px;
+            .controls.open {
+                display: flex;
             }
+
+            /* Просторные сенсорные кнопки по краям экрана */
             .mobile-controls {
                 position: fixed;
-                inset: 44px 8px 8px 8px;
+                inset: 44px 14px 14px 14px;
                 width: auto;
                 max-width: none;
                 margin: 0;
@@ -206,26 +244,38 @@
                 pointer-events: none;
             }
             .d-pad {
-                flex-direction: row;
-                gap: 6px;
+                gap: 18px; /* Широкий зазор между влево и вправо */
                 pointer-events: auto;
             }
+            .d-pad .touch-btn {
+                width: 52px;
+                height: 52px;
+                font-size: 18px;
+            }
+            /* Эргономичный ромб 2x2 с увеличенными отступами справа */
             .action-pad {
                 display: grid;
-                grid-template-columns: repeat(2, 44px);
-                gap: 6px;
+                grid-template-columns: repeat(2, 50px);
+                gap: 14px;
                 pointer-events: auto;
             }
-            .touch-btn { width: 44px; height: 44px; font-size: 15px; }
-            .touch-btn.cast { width: 44px; height: 44px; }
+            .action-pad .touch-btn,
+            .action-pad .touch-btn.cast {
+                width: 50px;
+                height: 50px;
+                font-size: 17px;
+            }
         }
+
     </style>
 </head>
 <body>
 
     <a href="index.html" class="menu-back-btn">← В меню</a>
-    <button class="fs-toggle-btn" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
+    <button class="fs-toggle-btn" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ Весь экран</button>
+    <button class="settings-toggle-btn" onclick="document.querySelector('.controls').classList.toggle('open')">⚙️ Бой</button>
     <button class="lb-toggle-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">🏆 Рекорды</button>
+
 
     <div class="leaderboard-panel" id="lbPanel">
         <div class="leaderboard-header">
