@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Игра 20: Битва за Хогвартс — Арены и PvP</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body {
+            margin: 0; background: #090d16; color: #e6edf3; font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; height: 100dvh; overflow: hidden; touch-action: none;
+        }
+
+        /* Кнопки меню, рекордов и полного экрана */
+        .top-nav-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 100%; max-width: 820px; padding: 6px 10px 2px 10px; gap: 6px; z-index: 20;
+        }
+        .nav-pill-btn {
+            background: #161b22; border: 1.5px solid #d3a625; color: #ffd700;
+            padding: 5px 12px; border-radius: 18px; font-size: 13px; font-weight: bold;
+            text-decoration: none; cursor: pointer; white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+        .nav-pill-btn:hover { background: #740001; }
+
+        #fullscreen-btn { display: none; }
+        @media (orientation: landscape) and (max-height: 560px) {
+            #fullscreen-btn { display: inline-flex; align-items: center; gap: 4px; }
+        }
+
+        /* Панель таблицы рекордов */
+        .leaderboard-panel {
+            position: fixed; top: 48px; right: 12px; z-index: 1000;
+            width: 295px; max-width: calc(100vw - 24px);
+            background: rgba(13, 19, 33, 0.97); border: 2px solid #d3a625;
+            border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+            padding: 14px; color: #e6edf3; display: none; flex-direction: column; max-height: 75vh;
+        }
+        .leaderboard-panel.open { display: flex; }
+        .leaderboard-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.15);
+        }
+        .leaderboard-title { margin: 0; font-size: 16px; color: #ffd700; }
+        .refresh-btn {
+            background: rgba(211, 166, 37, 0.2); border: 1px solid #d3a625;
+            color: #ffd700; border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer;
+        }
+        #side-leaderboard-list { overflow-y: auto; flex: 1; min-height: 120px; }
+
+        .header-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 100%; max-width: 820px; padding: 2px 10px; margin-bottom: 4px;
+        }
+        h2 { margin: 0; color: #ffd700; font-size: 16px; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+        .score-box {
+            background: #161b22; border: 1px solid #d3a625; padding: 3px 10px;
+            border-radius: 6px; font-weight: bold; color: #ffd700; font-size: 12px; display: flex; gap: 8px; align-items: center;
+        }
+        .reset-stats { background: none; border: 1px solid #555; color: #aaa; font-size: 11px; border-radius: 4px; cursor: pointer; }
+
+        canvas {
+            max-width: calc(100% - 12px); max-height: 50vh; border: 2px solid #30363d; border-radius: 8px; background: #0b132b;
+        }
+
+        .controls {
+            margin-top: 5px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap;
+            justify-content: center; max-width: 820px; padding: 0 8px;
+        }
+        select.ui-select, button.ui-btn {
+            background: #21262d; color: #c9d1d9; border: 1px solid #30363d;
+            padding: 4px 7px; border-radius: 6px; cursor: pointer; font-size: 11.5px;
+        }
+        button.ui-btn.active { background: #740001; border-color: #d3a625; color: #ffd700; }
+
+        .mobile-controls {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 100%; max-width: 820px; padding: 6px 14px; margin-top: 4px; gap: 8px;
+        }
+        .d-pad { display: flex; gap: 8px; align-items: center; }
+        .action-pad { display: flex; gap: 7px; align-items: center; }
+        .touch-btn {
+            width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.12);
+            border: 2px solid rgba(255, 215, 0, 0.45); color: #fff; font-size: 16px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .touch-btn:active { transform: scale(0.92); background: rgba(255, 215, 0, 0.25); }
+        .touch-btn.shield { border-color: #4da6ff; background: rgba(77, 166, 255, 0.2); }
+        .touch-btn.ult { border-color: #ffd700; background: rgba(255, 215, 0, 0.25); }
+        .touch-btn.cast { width: 54px; height: 54px; border-color: #ff4d4d; background: rgba(255, 59, 59, 0.22); }
+
+        /* Некликабельный бейдж подсказки клавиш */
+        .keys-badge {
+            padding: 5px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.05);
+            border: 1px dashed rgba(211, 166, 37, 0.45); color: #cbd5e1;
+            font-size: 11px; text-align: center; line-height: 1.25; pointer-events: none;
+        }
+        @media (max-width: 720px) {
+            .keys-badge { display: none; }
+        }
+
+        /* Горизонтальный режим на смартфоне */
+        @media (orientation: landscape) and (max-height: 540px) {
+            .top-nav-bar { padding: 3px 10px 0 10px; }
+            .header-bar { margin-bottom: 2px; }
+            h2 { font-size: 14px; }
+            canvas { max-height: 62vh; }
+            .controls { margin-top: 3px; gap: 3px; }
+            select.ui-select, button.ui-btn { padding: 3px 6px; font-size: 11px; }
+            .mobile-controls {
+                position: fixed; bottom: 8px; left: 8px; right: 8px;
+                max-width: none; padding: 0; pointer-events: none;
+            }
+            .d-pad, .action-pad { pointer-events: auto; }
+            .touch-btn { width: 42px; height: 42px; font-size: 14px; }
+            .touch-btn.cast { width: 46px; height: 46px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-nav-bar">
+        <a href="index.html" class="nav-pill-btn">← В меню</a>
+        <button id="fullscreen-btn" class="nav-pill-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
+        <button class="nav-pill-btn" id="lbToggleBtn" onclick="toggleLeaderboard()">&#127942; Рекорды</button>
+    </div>
+
+    <div class="leaderboard-panel" id="lbPanel">
+        <div class="leaderboard-header">
+            <h3 class="leaderboard-title">Топ-15 дуэлянтов</h3>
+            <div style="display: flex; gap: 6px;">
+                <button class="refresh-btn" onclick="updateSideLeaderboard()">↻</button>
+                <button class="refresh-btn" onclick="toggleLeaderboard()">✕</button>
+            </div>
+        </div>
+        <div id="side-leaderboard-list"></div>
+    </div>
+
+    <div class="header-bar">
+        <h2>Битва за Хогвартс</h2>
+        <div class="score-box">
+            <span id="score-label">Победы: 0 | Очки: 0</span>
+            <button class="reset-stats" onclick="clearSavedStats()" title="Сбросить счет">✖</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+    <div class="controls">
+        <button id="music-btn" class="ui-btn" onclick="toggleMusic()">🎵 Музыка: Выкл</button>
+        <button id="mode-pve" class="ui-btn active" onclick="setGameMode('pve')">1 Игрок</button>
+        <button id="mode-pvp" class="ui-btn" onclick="setGameMode('pvp')">2 Игрока (PvP)</button>
+        <select id="arena-select" class="ui-select" onchange="changeArena()">
+            <option value="hogwarts">Арена: Двор Хогвартса</option>
+            <option value="forest">Арена: Запретный лес</option>
+            <option value="hall">Арена: Большой зал</option>
+        </select>
+        <select id="p1-select" class="ui-select" onchange="changeFighters()">
+            <option value="harry">И1: Гарри</option>
+            <option value="hermione">И1: Гермиона</option>
+            <option value="ron">И1: Рон</option>
+        </select>
+        <select id="p2-select" class="ui-select" onchange="changeFighters()">
+            <option value="voldemort">И2: Волан-де-Морт</option>
+            <option value="bellatrix">И2: Беллатриса</option>
+            <option value="malfoy">И2: Драко Малфой</option>
+            <option value="harry">И2: Гарри</option>
+            <option value="hermione">И2: Гермиона</option>
+            <option value="ron">И2: Рон</option>
+        </select>
+        <select id="difficulty" class="ui-select" onchange="changeDifficulty()">
+            <option value="easy">Ученик</option>
+            <option value="normal" selected>Мракоборец</option>
+            <option value="hard">Орден Феникса</option>
+        </select>
+        <button class="ui-btn" onclick="resetGame()">🔄 Реванш (R)</button>
+    </div>
+
+    <div class="mobile-controls">
+        <div class="d-pad">
+            <div class="touch-btn" id="t-left">◀</div>
+            <div class="touch-btn" id="t-right">▶</div>
+        </div>
+        <div class="keys-badge">⌨️ A/D — ход | W — прыжок<br>Пробел — атака | E — щит | Q — ульта</div>
+        <div class="action-pad">
+            <div class="touch-btn" id="t-jump">▲</div>
+            <div class="touch-btn shield" id="t-shield">🛡️</div>
+            <div class="touch-btn ult" id="t-ult">🌟</div>
+            <div class="touch-btn cast" id="t-cast">⚡</div>
+        </div>
+    </div>
+
+<script src="leaderboard.js" charset="UTF-8"></script>
+
+<script>
+const GAME_ID = 'game_20';
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameMode = 'pve', currentArena = 'hogwarts', roundOver = false, showStartScreen = true;
+let roundStartTime = Date.now();
+let p1Wins = parseInt(localStorage.getItem('hp_p1_wins')) || 0;
+let p2Wins = parseInt(localStorage.getItem('hp_p2_wins')) || 0;
+let totalScore = parseInt(localStorage.getItem('hp_total_score')) || 0;
+
+function isUIOverlayOpen() {
+    const lbPanel = document.getElementById('lbPanel');
+    const lbModal = document.getElementById('lb-gameover-modal');
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+    return (lbPanel && lbPanel.classList.contains('open')) ||
+           (lbModal && lbModal.style.display !== 'none') ||
+           activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+}
+
+function updateSideLeaderboard() {
+    if (typeof LeaderboardAPI !== 'undefined') {
+        LeaderboardAPI.renderLeaderboard(GAME_ID, 'side-leaderboard-list');
+    }
+}
+
+function toggleLeaderboard() {
+    const panel = document.getElementById('lbPanel');
+    const isOpen = panel.classList.toggle('open');
+    if (isOpen) updateSideLeaderboard();
+}
+
+function toggleFullScreen() {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+function updateScoreUI() {
+    document.getElementById('score-label').textContent = gameMode === 'pve'
+        ? `Победы: ${p1Wins} | Очки: ${totalScore}` : `Игрок 1: ${p1Wins} | Игрок 2: ${p2Wins}`;
+    localStorage.setItem('hp_p1_wins', p1Wins);
+    localStorage.setItem('hp_p2_wins', p2Wins);
+    localStorage.setItem('hp_total_score', totalScore);
+}
+
+function clearSavedStats() {
+    p1Wins = 0; p2Wins = 0; totalScore = 0;
+    updateScoreUI();
+}
+updateScoreUI();
+
+function changeArena() {
+    currentArena = document.getElementById('arena-select').value;
+}
+
+function setGameMode(mode) {
+    gameMode = mode;
+    document.getElementById('mode-pve').classList.toggle('active', mode === 'pve');
+    document.getElementById('mode-pvp').classList.toggle('active', mode === 'pvp');
+    document.getElementById('difficulty').style.display = mode === 'pve' ? 'inline-block' : 'none';
+    showStartScreen = true;
+    updateScoreUI(); resetGame();
+}
+
+const difficulties = {
+    easy:   { speed: 1.6, fireRate: 100, spellSpeed: 6.5, dmgMult: 0.8, basePoints: 500 },
+    normal: { speed: 2.4, fireRate: 68,  spellSpeed: 8.5, dmgMult: 1.0, basePoints: 900 },
+    hard:   { speed: 3.4, fireRate: 44,  spellSpeed: 11,  dmgMult: 1.3, basePoints: 1400 }
+};
+let currentDiff = difficulties.normal;
+function changeDifficulty() { currentDiff = difficulties[document.getElementById('difficulty').value]; resetGame(); }
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    const sounds = {
+        spell: ['sawtooth', 600, 140, 0.25, 0.14], ult: ['sine', 260, 980, 0.5, 0.25],
+        shield: ['sine', 300, 850, 0.25, 0.16], reflect: ['triangle', 750, 1200, 0.15, 0.2],
+        clash: ['triangle', 220, 440, 0.35, 0.22], hit: ['square', 150, 40, 0.2, 0.18],
+        snitch: ['sine', 523, 784, 0.3, 0.18]
+    };
+    if (sounds[type]) {
+        const [w, f1, f2, d, v] = sounds[type];
+        osc.type = w; osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.exponentialRampToValueAtTime(f2, now + d);
+        gain.gain.setValueAtTime(v, now); gain.gain.exponentialRampToValueAtTime(0.01, now + d);
+        osc.start(now); osc.stop(now + d);
+    }
+}
+
+let simTime = 0, particles = [], spells = [], ultEffects = [], clashEffect = null;
+const keys = {};
+
+window.addEventListener('keydown', e => {
+    if (isUIOverlayOpen()) return;
+    if (showStartScreen) {
+        if (e.code === 'Space' || e.code === 'Enter') {
+            e.preventDefault();
+            showStartScreen = false;
+            roundStartTime = Date.now();
+        }
+        return;
+    }
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+    keys[e.code] = true;
+    if (e.code === 'Space' && p1.hp > 0 && !roundOver) p1.castSpell();
+    if (e.code === 'KeyE' && p1.hp > 0 && !roundOver) p1.activateShield();
+    if (e.code === 'KeyQ' && p1.hp > 0 && !roundOver) p1.useUltimate();
+    if (gameMode === 'pvp' && p2.hp > 0 && !roundOver) {
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') p2.castSpell();
+        if (e.code === 'ShiftRight' || e.code === 'Numpad0') p2.activateShield();
+        if (e.code === 'Slash' || e.code === 'ControlRight') p2.useUltimate();
+    }
+    if (e.code === 'KeyR') resetGame();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function bindTouch(id, keyCode, action = null) {
+    const el = document.getElementById(id);
+    const start = e => {
+        e.preventDefault();
+        if (isUIOverlayOpen()) return;
+        if (showStartScreen) { showStartScreen = false; roundStartTime = Date.now(); return; }
+        if (action === 'cast' && p1.hp > 0) p1.castSpell();
+        else if (action === 'shield' && p1.hp > 0) p1.activateShield();
+        else if (action === 'ult' && p1.hp > 0) p1.useUltimate();
+        else if (keyCode) keys[keyCode] = true;
+    };
+    const end = e => { e.preventDefault(); if (keyCode) keys[keyCode] = false; };
+    el.addEventListener('touchstart', start, { passive: false }); el.addEventListener('touchend', end);
+    el.addEventListener('mousedown', start); el.addEventListener('mouseup', end);
+}
+bindTouch('t-left', 'KeyA'); bindTouch('t-right', 'KeyD'); bindTouch('t-jump', 'KeyW');
+bindTouch('t-shield', null, 'shield'); bindTouch('t-ult', null, 'ult'); bindTouch('t-cast', null, 'cast');
+
+const floatingCandles = Array.from({ length: 14 }, (_, i) => ({
+    x: 60 + i * 52, y: 55 + (i % 3) * 28, offset: i * 0.7
+}));
+
+function drawArenaBackground() {
+    if (currentArena === 'hogwarts') {
+        const grad = ctx.createLinearGradient(0, 0, 0, 350);
+        grad.addColorStop(0, '#0b132b'); grad.addColorStop(1, '#1c2541');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, 350);
+
+        ctx.fillStyle = '#fdfcdc';
+        ctx.beginPath(); ctx.arc(680, 75, 32, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#0d1321';
+        ctx.fillRect(100, 220, 180, 140);
+        const towers = [
+            {x: 90, y: 150, w: 30, h: 210}, {x: 150, y: 120, w: 40, h: 240},
+            {x: 230, y: 160, w: 35, h: 200}, {x: 290, y: 190, w: 25, h: 170}
+        ];
+        towers.forEach(t => {
+            ctx.fillRect(t.x, t.y, t.w, t.h);
+            ctx.beginPath(); ctx.moveTo(t.x - 5, t.y);
+            ctx.lineTo(t.x + t.w / 2, t.y - 35); ctx.lineTo(t.x + t.w + 5, t.y); ctx.fill();
+        });
+
+        ctx.fillStyle = '#ffd166';
+        [[165, 150], [165, 180], [102, 180], [242, 190], [130, 250], [190, 250]].forEach(([wx, wy]) => ctx.fillRect(wx, wy, 6, 10));
+        ctx.fillStyle = '#161b22'; ctx.fillRect(0, 350, canvas.width, 100);
+    } else if (currentArena === 'forest') {
+        const grad = ctx.createLinearGradient(0, 0, 0, 350);
+        grad.addColorStop(0, '#051410'); grad.addColorStop(1, '#0f2922');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, 350);
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.beginPath(); ctx.arc(140, 70, 28, 0, Math.PI * 2); ctx.fill();
+
+        const trees = [80, 210, 360, 520, 690];
+        trees.forEach((tx, idx) => {
+            ctx.fillStyle = idx % 2 === 0 ? '#071713' : '#0a1f1a';
+            const w = 28 + (idx % 3) * 8;
+            ctx.fillRect(tx - w / 2, 40, w, 310);
+            ctx.beginPath(); ctx.arc(tx, 45, 55, 0, Math.PI * 2); ctx.fill();
+        });
+
+        const fogX = Math.sin(simTime * 0.015) * 40;
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
+        ctx.fillRect(0, 290, canvas.width, 60);
+        ctx.beginPath();
+        ctx.ellipse(250 + fogX, 335, 220, 25, 0, 0, Math.PI * 2);
+        ctx.ellipse(580 - fogX, 340, 240, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#091510'; ctx.fillRect(0, 350, canvas.width, 100);
+    } else if (currentArena === 'hall') {
+        const grad = ctx.createLinearGradient(0, 0, 0, 350);
+        grad.addColorStop(0, '#1e1b2e'); grad.addColorStop(1, '#2d243b');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, 350);
+
+        [140, 400, 660].forEach(wx => {
+            ctx.fillStyle = '#14111f';
+            ctx.beginPath();
+            ctx.arc(wx, 140, 45, Math.PI, 0);
+            ctx.lineTo(wx + 45, 310); ctx.lineTo(wx - 45, 310);
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#4c3b63'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(wx - 15, 150, 2, 2); ctx.fillRect(wx + 12, 175, 2, 2);
+        });
+
+        floatingCandles.forEach(c => {
+            const cy = c.y + Math.sin(simTime * 0.04 + c.offset) * 7;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(c.x - 2, cy, 4, 16);
+            ctx.save();
+            ctx.shadowBlur = 12; ctx.shadowColor = '#fbbf24';
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.ellipse(c.x, cy - 4, 2.5, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        });
+        ctx.fillStyle = '#1c1926'; ctx.fillRect(0, 350, canvas.width, 100);
+    }
+    ctx.strokeStyle = '#30363d';
+    ctx.beginPath(); ctx.moveTo(0, 350); ctx.lineTo(canvas.width, 350); ctx.stroke();
+}
+
+const snitch = {
+    x: 400, y: 150, active: true, respawnTimer: 0,
+    update(fighters, dt) {
+        if (!this.active) {
+            this.respawnTimer -= dt;
+            if (this.respawnTimer <= 0) this.active = true;
+            return;
+        }
+        this.x = 400 + Math.cos(simTime * 0.025) * 310;
+        this.y = 190 + Math.sin(simTime * 0.06) * 75;
+
+        fighters.forEach(f => {
+            if (this.active && f.hp > 0 && Math.hypot(f.x - this.x, (f.y - 10) - this.y) < 38) {
+                f.hp = Math.min(100, f.hp + 25);
+                f.ultCharge = Math.min(100, f.ultCharge + 40);
+                this.active = false;
+                this.respawnTimer = 350;
+                playSound('snitch');
+                for (let i = 0; i < 20; i++) particles.push(new Spark(this.x, this.y, '#ffd700', 1.5));
+            }
+        });
+    },
+    draw() {
+        if (!this.active) return;
+        ctx.save(); ctx.translate(this.x, this.y);
+        const flap = Math.sin(simTime * 0.8) * 10;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-16, -8 + flap); ctx.moveTo(0, 0); ctx.lineTo(16, -8 + flap); ctx.stroke();
+        ctx.fillStyle = '#ffd700'; ctx.shadowBlur = 10; ctx.shadowColor = '#ffd700';
+        ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+};
+const dementors = [{ x: 120, y: 90, speed: 0.7, offset: 0 }, { x: 620, y: 110, speed: -0.6, offset: 2 }];
+function updateAndDrawDementors(dt) {
+    if (currentArena === 'hall') return;
+    dementors.forEach(d => {
+        if (!isUIOverlayOpen()) d.x += d.speed * dt;
+        if (d.x > canvas.width + 40) d.x = -40;
+        if (d.x < -40) d.x = canvas.width + 40;
+        const floatY = d.y + Math.sin(simTime * 0.04 + d.offset) * 12;
+        ctx.save(); ctx.translate(d.x, floatY);
+        ctx.fillStyle = 'rgba(10, 12, 16, 0.75)';
+        ctx.beginPath(); ctx.arc(0, -15, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(12, -10);
+        ctx.lineTo(18 + Math.sin(simTime * 0.1) * 4, 35); ctx.lineTo(0, 28);
+        ctx.lineTo(-18 + Math.cos(simTime * 0.1) * 4, 35); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    });
+}
+
+class Spell {
+    constructor(x, y, dir, speed, color, owner, vy = 0, dmg = 10) {
+        this.x = x; this.y = y; this.vx = dir * speed; this.vy = vy;
+        this.color = color; this.owner = owner; this.dmg = dmg; this.active = true;
+        this.sparkAcc = 0;
+    }
+    update(dt) {
+        this.x += this.vx * dt; this.y += this.vy * dt;
+        this.sparkAcc += dt;
+        if (this.sparkAcc >= 1) {
+            this.sparkAcc = 0;
+            particles.push(new Spark(this.x, this.y, this.color, 0.4));
+        }
+        if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > 350) this.active = false;
+    }
+    draw() {
+        ctx.save(); ctx.shadowBlur = 15; ctx.shadowColor = this.color; ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(this.x, this.y, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Spark {
+    constructor(x, y, color, speedMult = 1) {
+        this.x = x; this.y = y;
+        this.vx = (Math.random() - 0.5) * 4 * speedMult;
+        this.vy = (Math.random() - 0.5) * 4 * speedMult;
+        this.size = Math.random() * 3 + 2; this.color = color; this.alpha = 1;
+    }
+    update(dt) { this.x += this.vx * dt; this.y += this.vy * dt; this.alpha -= 0.035 * dt; }
+    draw() {
+        ctx.save(); ctx.globalAlpha = Math.max(0, this.alpha); ctx.fillStyle = this.color;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Wizard {
+    constructor(name, x, y, hairColor, spellColor, isDark = false) {
+        this.name = name; this.x = x; this.y = y; this.groundY = y;
+        this.vy = 0; this.speed = 4.2; this.dir = 1;
+        this.hairColor = hairColor; this.spellColor = spellColor;
+        this.isDark = isDark; this.playerSlot = 1;
+        this.hp = 100; this.castTimer = 0;
+        this.shieldTimer = 0; this.shieldCooldown = 0;
+        this.ultCharge = 0; this.stunTimer = 0;
+        this.aiTimer = 0; this.aiFireAcc = 0; this.aiJumpAcc = 0; this.aiUltAcc = 0;
+    }
+    activateShield() {
+        if (this.shieldCooldown > 0 || this.shieldTimer > 0 || this.stunTimer > 0 || isUIOverlayOpen()) return;
+        this.shieldTimer = 45; this.shieldCooldown = 140; playSound('shield');
+    }
+    useUltimate() {}
+    update(target, dt) {
+        this.y += this.vy * dt;
+        if (this.y < this.groundY) this.vy += 0.6 * dt;
+        else { this.y = this.groundY; this.vy = 0; }
+
+        if (this.shieldTimer > 0) this.shieldTimer = Math.max(0, this.shieldTimer - dt);
+        if (this.shieldCooldown > 0) this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
+        if (this.stunTimer > 0) { this.stunTimer = Math.max(0, this.stunTimer - dt); return; }
+        if (roundOver || this.hp <= 0 || showStartScreen || isUIOverlayOpen()) return;
+
+        if (this.playerSlot === 1) {
+            if (keys['KeyA']) { this.x -= this.speed * dt; this.dir = -1; }
+            if (keys['KeyD']) { this.x += this.speed * dt; this.dir = 1; }
+            if (keys['KeyW'] && this.y >= this.groundY - 0.5) this.vy = -12.5;
+        } else if (gameMode === 'pvp') {
+            if (keys['ArrowLeft']) { this.x -= this.speed * dt; this.dir = -1; }
+            if (keys['ArrowRight']) { this.x += this.speed * dt; this.dir = 1; }
+            if (keys['ArrowUp'] && this.y >= this.groundY - 0.5) this.vy = -12.5;
+        } else {
+            this.runAI(target, dt);
+        }
+        this.x = Math.max(45, Math.min(canvas.width - 45, this.x));
+    }
+    runAI(target, dt) {
+        this.dir = target.x < this.x ? -1 : 1;
+        this.aiTimer += dt;
+        if (Math.sin(this.aiTimer * 0.03) > 0.3) this.x += currentDiff.speed * dt;
+        else if (Math.sin(this.aiTimer * 0.03) < -0.3) this.x -= currentDiff.speed * dt;
+
+        this.aiJumpAcc += dt;
+        if (this.aiJumpAcc >= 105 && this.y >= this.groundY - 0.5) { this.aiJumpAcc = 0; this.vy = -11.5; }
+
+        this.aiFireAcc += dt;
+        if (this.aiFireAcc >= currentDiff.fireRate) { this.aiFireAcc = 0; this.castSpell(); }
+
+        this.aiUltAcc += dt;
+        if (this.ultCharge >= 100 && this.aiUltAcc >= 50) { this.aiUltAcc = 0; this.useUltimate(); }
+    }
+    castSpell() {
+        if (this.castTimer > 12 || this.stunTimer > 0 || showStartScreen || isUIOverlayOpen()) return;
+        this.castTimer = 24; playSound('spell');
+        const isBot = (this.playerSlot === 2 && gameMode === 'pve');
+        const spd = isBot ? currentDiff.spellSpeed : 8.5;
+        const dmg = isBot ? Math.round(10 * currentDiff.dmgMult) : 10;
+        spells.push(new Spell(this.x + (42 * this.dir), this.y + 10, this.dir, spd, this.spellColor, this.playerSlot, 0, dmg));
+    }
+    drawBaseBody(breatheY, wandAngle) {
+        ctx.save(); ctx.translate(this.x, this.y + breatheY);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(this.name, 0, -76);
+
+        ctx.fillStyle = '#333'; ctx.fillRect(-30, -68, 60, 6);
+        ctx.fillStyle = this.playerSlot === 1 ? '#e63946' : '#2ec4b6';
+        ctx.fillRect(-30, -68, 60 * (this.hp / 100), 6);
+
+        ctx.fillStyle = '#222'; ctx.fillRect(-30, -60, 60, 3);
+        ctx.fillStyle = this.shieldCooldown === 0 ? '#4da6ff' : '#1d4ed8';
+        ctx.fillRect(-30, -60, 60 * Math.max(0, 1 - this.shieldCooldown / 140), 3);
+
+        ctx.fillStyle = '#222'; ctx.fillRect(-30, -55, 60, 4);
+        ctx.fillStyle = this.ultCharge >= 100 ? '#ffd700' : '#b45309';
+        ctx.fillRect(-30, -55, 60 * (this.ultCharge / 100), 4);
+
+        if (this.stunTimer > 0) {
+            ctx.fillStyle = '#ffd700'; ctx.font = 'bold 12px sans-serif';
+            ctx.fillText('💫 ОГЛУШЕН', 0, -90);
+        }
+
+        ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.isDark ? '#0d1b1e' : '#1c1c24';
+        ctx.beginPath(); ctx.moveTo(-22, 15); ctx.lineTo(22, 15); ctx.lineTo(30, 85); ctx.lineTo(-30, 85); ctx.fill();
+
+        if (!this.isDark) {
+            const isSlytherin = (this.name === 'Драко Малфой');
+            ctx.fillStyle = isSlytherin ? '#1a472a' : '#740001';
+            ctx.fillRect(-20, 12, 40, 10);
+            ctx.fillStyle = isSlytherin ? '#aaaaaa' : '#d3a625';
+            ctx.fillRect(-12, 12, 5, 10); ctx.fillRect(8, 12, 5, 10);
+        }
+
+        ctx.fillStyle = this.name === 'Волан-де-Морт' ? '#dce1de' : '#ffdbac';
+        ctx.beginPath(); ctx.arc(0, -12, 22, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = this.name === 'Волан-де-Морт' ? '#d90429' : '#111';
+        ctx.beginPath(); ctx.arc(8, -12, 2.5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save(); ctx.translate(15, 22); ctx.rotate(wandAngle);
+        ctx.fillStyle = this.isDark ? '#0d1b1e' : '#1c1c24'; ctx.fillRect(0, -5, 18, 10);
+        ctx.strokeStyle = this.name === 'Волан-де-Морт' ? '#e0e1dd' : '#6f4e37'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(42, -5); ctx.stroke();
+        ctx.restore();
+
+        if (this.shieldTimer > 0) {
+            ctx.strokeStyle = 'rgba(77, 166, 255, 0.9)'; ctx.fillStyle = 'rgba(77, 166, 255, 0.2)'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(10, 20, 58, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke(); ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+class Harry extends Wizard {
+    constructor(x, y) { super('Гарри Поттер', x, y, '#1a1a1a', '#ff3b3b'); }
+    useUltimate() {
+        if (this.ultCharge < 100 || isUIOverlayOpen()) return;
+        this.ultCharge = 0; this.castTimer = 30; playSound('ult');
+        ultEffects.push({
+            type: 'patronus', x: this.x + (30 * this.dir), y: this.y,
+            vx: this.dir * 9.5, dir: this.dir, owner: this.playerSlot, active: true
+        });
+    }
+    draw(dt) {
+        const breatheY = Math.sin(simTime * 0.05) * 2;
+        const wandAngle = this.castTimer > 0 ? -0.4 : Math.sin(simTime * 0.05) * 0.05;
+        if (this.castTimer > 0) this.castTimer = Math.max(0, this.castTimer - dt);
+        this.drawBaseBody(breatheY, wandAngle);
+
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.hairColor;
+        ctx.beginPath(); ctx.arc(0, -18, 23, Math.PI, Math.PI * 2);
+        ctx.moveTo(-22, -18); ctx.lineTo(-26, -32); ctx.lineTo(-8, -42);
+        ctx.lineTo(2, -46); ctx.lineTo(15, -38); ctx.lineTo(22, -18); ctx.fill();
+
+        ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(8, -12, 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#b51717'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(4, -27); ctx.lineTo(2, -23); ctx.lineTo(6, -22); ctx.lineTo(4, -18); ctx.stroke();
+        ctx.restore();
+    }
+}
+
+class Hermione extends Wizard {
+    constructor(x, y) { super('Гермиона', x, y, '#6b4226', '#4da6ff'); }
+    useUltimate() {
+        if (this.ultCharge < 100 || isUIOverlayOpen()) return;
+        this.ultCharge = 0; this.castTimer = 30; playSound('ult');
+        const target = this.playerSlot === 1 ? p2 : p1;
+        for (let i = -1; i <= 1; i++) {
+            ultEffects.push({
+                type: 'boulder', x: target.x + i * 35, y: 20 - Math.abs(i) * 30,
+                vy: 9, owner: this.playerSlot, active: true
+            });
+        }
+    }
+    draw(dt) {
+        const breatheY = Math.sin(simTime * 0.05) * 2;
+        const wandAngle = this.castTimer > 0 ? -0.4 : Math.sin(simTime * 0.05) * 0.05;
+        if (this.castTimer > 0) this.castTimer = Math.max(0, this.castTimer - dt);
+
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.hairColor;
+        ctx.beginPath(); ctx.arc(-6, -10, 28, 0, Math.PI * 2); ctx.arc(-14, 12, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        this.drawBaseBody(breatheY, wandAngle);
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.hairColor;
+        ctx.beginPath(); ctx.arc(0, -18, 23, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Ron extends Wizard {
+    constructor(x, y) { super('Рон Уизли', x, y, '#d9531e', '#ffaa00'); }
+    useUltimate() {
+        if (this.ultCharge < 100 || isUIOverlayOpen()) return;
+        this.ultCharge = 0; this.castTimer = 30; playSound('ult');
+        [-3, -1.5, 0, 1.5, 3].forEach(vy => {
+            spells.push(new Spell(this.x + (42 * this.dir), this.y + 10, this.dir, 9.5, '#ff7b00', this.playerSlot, vy, 10));
+        });
+    }
+    draw(dt) {
+        const breatheY = Math.sin(simTime * 0.05) * 2;
+        const wandAngle = this.castTimer > 0 ? -0.4 : Math.sin(simTime * 0.05) * 0.05;
+        if (this.castTimer > 0) this.castTimer = Math.max(0, this.castTimer - dt);
+        this.drawBaseBody(breatheY, wandAngle);
+
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.hairColor;
+        ctx.beginPath(); ctx.arc(0, -18, 23, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+        ctx.fillStyle = '#a84319';
+        ctx.fillRect(6, -7, 2, 2); ctx.fillRect(10, -6, 2, 2); ctx.fillRect(8, -4, 2, 2);
+        ctx.restore();
+    }
+}
+
+class Voldemort extends Wizard {
+    constructor(x, y) { super('Волан-де-Морт', x, y, '#dce1de', '#00ff66', true); }
+    useUltimate() {
+        if (this.ultCharge < 100 || isUIOverlayOpen()) return;
+        this.ultCharge = 0; this.castTimer = 30; playSound('ult');
+        spells.push(new Spell(this.x + (42 * this.dir), this.y + 10, this.dir, 12, '#00ff66', this.playerSlot, 0, 30));
+    }
+    draw(dt) {
+        if (this.hp <= 0) return;
+        const breatheY = Math.sin(simTime * 0.04) * 2;
+        const wandAngle = this.castTimer > 0 ? -0.4 : 0;
+        if (this.castTimer > 0) this.castTimer = Math.max(0, this.castTimer - dt);
+        this.drawBaseBody(breatheY, wandAngle);
+
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = '#555'; ctx.fillRect(16, -9, 3, 1.5);
+        ctx.restore();
+    }
+}
+
+class Bellatrix extends Wizard {
+    constructor(x, y) { super('Беллатриса', x, y, '#141414', '#c084fc', true); this.speed = 5.4; }
+    runAI(target, dt) {
+        this.dir = target.x < this.x ? -1 : 1;
+        this.aiTimer += dt;
+        if (Math.sin(this.aiTimer * 0.07) > 0) this.x += currentDiff.speed * 1.35 * dt;
+        else this.x -= currentDiff.speed * 1.35 * dt;
+
+        this.aiJumpAcc += dt;
+        if (this.aiJumpAcc >= 65 && this.y >= this.groundY - 0.5) { this.aiJumpAcc = 0; this.vy = -13; }
+
+        this.aiFireAcc += dt;
+        if (this.aiFireAcc >= Math.max(25, currentDiff.fireRate - 15)) { this.aiFireAcc = 0; this.castSpell(); }
+        if (this.ultCharge >= 100) this.useUltimate();
+    }
+    useUltimate() {
+        if (this.ultCharge < 100 || isUIOverlayOpen()) return;
+        this.ultCharge = 0; this.castTimer = 30; playSound('ult');
+        [-2.5, 0, 2.5].forEach(vy => {
+            spells.push(new Spell(this.x + (42 * this.dir), this.y + 10, this.dir, 11, '#a855f7', this.playerSlot, vy, 14));
+        });
+    }
+    draw(dt) {
+        if (this.hp <= 0) return;
+        const breatheY = Math.sin(simTime * 0.08) * 3;
+        const wandAngle = this.castTimer > 0 ? -0.5 : Math.sin(simTime * 0.1) * 0.1;
+        if (this.castTimer > 0) this.castTimer = Math.max(0, this.castTimer - dt);
+
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.hairColor;
+        ctx.beginPath(); ctx.arc(-5, -10, 30, 0, Math.PI * 2); ctx.arc(-15, 15, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        this.drawBaseBody(breatheY, wandAngle);
+    }
+}
+
+class Malfoy extends Wizard {
+    constructor(x, y) { super('Драко Малфой', x, y, '#fef08a', '#34d399', false); }
+    runAI(target, dt) {
+        this.dir = target.x < this.x ? -1 : 1;
+        this.aiTimer += dt;
+        const dist = Math.abs(this.x - target.x);
+        if (dist < 280) this.x -= this.dir * currentDiff.speed * 1.1 * dt;
+        else if (dist > 480) this.x += this.dir * currentDiff.speed * dt;
+
+        const incomingSpell = spells.find(s => s.owner === 1 && Math.abs(s.x - this.x) < 110);
+        if (incomingSpell) this.activateShield();
+
+        this.aiFireAcc += dt;
+        if (this.aiFireAcc >= currentDiff.fireRate) { this.aiFireAcc = 0; this.castSpell(); }
+        if (this.ultCharge >= 100) this.useUltimate();
+    }
+    useUltimate() {
+        if (this.ultCharge < 100 || isUIOverlayOpen()) return;
+        this.ultCharge = 0; this.castTimer = 30; playSound('ult');
+        ultEffects.push({
+            type: 'snake', x: this.x + (30 * this.dir), y: this.groundY + 65,
+            vx: this.dir * 8, dir: this.dir, owner: this.playerSlot, active: true
+        });
+    }
+    draw(dt) {
+        if (this.hp <= 0) return;
+        const breatheY = Math.sin(simTime * 0.05) * 2;
+        const wandAngle = this.castTimer > 0 ? -0.4 : 0;
+        if (this.castTimer > 0) this.castTimer = Math.max(0, this.castTimer - dt);
+        this.drawBaseBody(breatheY, wandAngle);
+
+        ctx.save(); ctx.translate(this.x, this.y + breatheY); ctx.scale(this.dir, 1);
+        ctx.fillStyle = this.hairColor;
+        ctx.beginPath(); ctx.arc(0, -18, 23, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+        ctx.restore();
+    }
+}
+
+function createFighter(type, x, y, slot) {
+    const map = {
+        harry: () => new Harry(x, y), hermione: () => new Hermione(x, y),
+        ron: () => new Ron(x, y), voldemort: () => new Voldemort(x, y),
+        bellatrix: () => new Bellatrix(x, y), malfoy: () => new Malfoy(x, y)
+    };
+    const fighter = map[type]();
+    fighter.playerSlot = slot;
+    fighter.dir = slot === 1 ? 1 : -1;
+    return fighter;
+}
+
+let p1 = createFighter('harry', 150, 265, 1);
+let p2 = createFighter('voldemort', 650, 265, 2);
+
+function changeFighters() {
+    p1 = createFighter(document.getElementById('p1-select').value, 150, 265, 1);
+    p2 = createFighter(document.getElementById('p2-select').value, 650, 265, 2);
+    resetGame();
+}
+
+function resetGame() {
+    for (let k in keys) keys[k] = false;
+    [p1, p2].forEach((f, idx) => {
+        f.hp = 100; f.x = idx === 0 ? 150 : 650; f.y = f.groundY; f.vy = 0;
+        f.dir = idx === 0 ? 1 : -1; f.shieldTimer = 0; f.shieldCooldown = 0;
+        f.ultCharge = 0; f.stunTimer = 0; f.aiFireAcc = 0; f.aiJumpAcc = 0; f.aiUltAcc = 0;
+    });
+    spells = []; ultEffects = []; clashEffect = null; roundOver = false;
+    roundStartTime = Date.now();
+}
+
+canvas.addEventListener('click', () => {
+    if (isUIOverlayOpen()) return;
+    if (showStartScreen) { showStartScreen = false; roundStartTime = Date.now(); return; }
+    if (p1.hp > 0 && !roundOver) p1.castSpell();
+});
+
+function drawStartOverlay() {
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.85)';
+    ctx.fillRect(40, 35, canvas.width - 80, canvas.height - 70);
+    ctx.strokeStyle = '#d3a625'; ctx.lineWidth = 2;
+    ctx.strokeRect(40, 35, canvas.width - 80, canvas.height - 70);
+
+    ctx.fillStyle = '#ffd700'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('✨ ДОБРО ПОЖАЛОВАТЬ В ДУЭЛЬНЫЙ КЛУБ ✨', canvas.width / 2, 75);
+
+    ctx.fillStyle = '#e6edf3'; ctx.font = '14px sans-serif';
+    if (gameMode === 'pve') {
+        ctx.fillText('Режим: 1 Игрок против ИИ (побеждайте, чтобы заработать очки для рейтинга!)', canvas.width / 2, 110);
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 15px sans-serif';
+        ctx.fillText('Управление на клавиатуре (или кнопки на экране телефона):', canvas.width / 2, 150);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '14px sans-serif';
+        ctx.fillText('A / D — Движение влево и вправо   |   W — Прыжок (ловите Снитч для +25 HP!)', canvas.width / 2, 180);
+        ctx.fillText('Пробел (или клик) — Заклинание   |   E — Щит «Протего» (отражает лучи)', canvas.width / 2, 210);
+        ctx.fillText('Q — Уникальная Супер-сила (при 100% золотой полоски заряда)', canvas.width / 2, 240);
+    } else {
+        ctx.fillText('Режим: Дуэль на двоих (PvP) за одной клавиатурой', canvas.width / 2, 110);
+        ctx.fillStyle = '#f87171'; ctx.font = 'bold 15px sans-serif';
+        ctx.fillText('Игрок 1 (Слева): A / D — ход, W — прыжок, Пробел — атака, E — щит, Q — ульта', canvas.width / 2, 155);
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillText('Игрок 2 (Справа): ← / → — ход, ↑ — прыжок, Enter — атака, Shift — щит, / — ульта', canvas.width / 2, 195);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '13px sans-serif';
+        ctx.fillText('Встречные заклинания вызывают эффект Приори Инкантатем!', canvas.width / 2, 235);
+    }
+
+    const pulse = 1 + Math.sin(simTime * 0.08) * 0.04;
+    ctx.save(); ctx.translate(canvas.width / 2, 325); ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#740001'; ctx.fillRect(-130, -24, 260, 48);
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.strokeRect(-130, -24, 260, 48);
+    ctx.fillStyle = '#ffd700'; ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('НАЖМИТЕ ДЛЯ НАЧАЛА БОЯ', 0, 6);
+    ctx.restore();
+}
+
+
+function updateAndDrawUltimates(dt) {
+    for (let i = ultEffects.length - 1; i >= 0; i--) {
+        const u = ultEffects[i];
+        if (!u.active) continue;
+        const target = u.owner === 1 ? p2 : p1;
+
+        if (u.type === 'patronus') {
+            u.x += u.vx * dt;
+            particles.push(new Spark(u.x, u.y, '#a5f3fc', 0.8));
+            spells.forEach(s => { if (s.owner !== u.owner && Math.hypot(s.x - u.x, s.y - u.y) < 45) s.active = false; });
+            if (target.hp > 0 && Math.abs(u.x - target.x) < 35) {
+                target.hp = Math.max(0, target.hp - 35); u.active = false; playSound('hit');
+                for (let k = 0; k < 30; k++) particles.push(new Spark(u.x, u.y, '#e0f2fe', 2));
+            }
+            if (u.x < -50 || u.x > canvas.width + 50) u.active = false;
+
+            ctx.save(); ctx.translate(u.x, u.y); ctx.scale(u.dir, 1);
+            ctx.shadowBlur = 20; ctx.shadowColor = '#38bdf8'; ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
+            ctx.fillRect(-20, -10, 40, 20); ctx.fillRect(15, -28, 12, 22);
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(20, -28); ctx.lineTo(14, -45); ctx.moveTo(22, -28); ctx.lineTo(28, -44); ctx.stroke();
+            ctx.restore();
+        } else if (u.type === 'boulder') {
+            u.y += u.vy * dt;
+            if (target.hp > 0 && Math.abs(u.x - target.x) < 45 && Math.abs(u.y - target.y) < 45) {
+                target.hp = Math.max(0, target.hp - 10); target.stunTimer = 150; u.active = false; playSound('hit');
+                for (let k = 0; k < 15; k++) particles.push(new Spark(u.x, u.y, '#94a3b8', 1.5));
+            }
+            if (u.y > 350) u.active = false;
+
+            ctx.save(); ctx.translate(u.x, u.y);
+            ctx.fillStyle = '#475569'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        } else if (u.type === 'snake') {
+            u.x += u.vx * dt;
+            if (target.hp > 0 && Math.abs(u.x - target.x) < 35 && Math.abs(u.y - (target.y + 50)) < 45) {
+                target.hp = Math.max(0, target.hp - 25); target.stunTimer = 70; u.active = false; playSound('hit');
+                for (let k = 0; k < 20; k++) particles.push(new Spark(u.x, u.y, '#10b981', 1.6));
+            }
+            if (u.x < -50 || u.x > canvas.width + 50) u.active = false;
+
+            ctx.save(); ctx.translate(u.x, u.y); ctx.scale(u.dir, 1);
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            ctx.beginPath();
+            for (let sx = -25; sx <= 15; sx += 5) {
+                const sy = Math.sin((sx + simTime * 8) * 0.25) * 6;
+                if (sx === -25) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+            }
+            ctx.stroke(); ctx.fillStyle = '#ef4444'; ctx.fillRect(15, -2, 6, 2);
+            ctx.restore();
+        }
+    }
+    ultEffects = ultEffects.filter(u => u.active);
+}
+
+function checkCollisions() {
+    for (let i = 0; i < spells.length; i++) {
+        for (let j = i + 1; j < spells.length; j++) {
+            const s1 = spells[i], s2 = spells[j];
+            if (s1.active && s2.active && s1.owner !== s2.owner && Math.hypot(s1.x - s2.x, s1.y - s2.y) < 22) {
+                s1.active = false; s2.active = false;
+                const cx = (s1.x + s2.x) / 2, cy = (s1.y + s2.y) / 2;
+                clashEffect = { x: cx, y: cy, timer: 25 };
+                p1.ultCharge = Math.min(100, p1.ultCharge + 15);
+                p2.ultCharge = Math.min(100, p2.ultCharge + 15);
+                playSound('clash');
+                for (let k = 0; k < 30; k++) particles.push(new Spark(cx, cy, '#ffd700', 2.2));
+            }
+        }
+    }
+
+    for (let i = spells.length - 1; i >= 0; i--) {
+        const s = spells[i];
+        if (!s.active) continue;
+        const attacker = s.owner === 1 ? p1 : p2;
+        const defender = s.owner === 1 ? p2 : p1;
+
+        if (defender.hp > 0 && Math.abs(s.x - defender.x) < 35 && Math.abs(s.y - defender.y) < 55) {
+            if (defender.shieldTimer > 0) {
+                s.vx = -s.vx * 1.3; s.owner = defender.playerSlot; s.color = '#4da6ff'; s.dmg *= 2;
+                defender.ultCharge = Math.min(100, defender.ultCharge + 25);
+                playSound('reflect');
+                for (let k = 0; k < 15; k++) particles.push(new Spark(s.x, s.y, '#4da6ff', 1.8));
+            } else if (Math.abs(s.x - defender.x) < 25) {
+                defender.hp = Math.max(0, defender.hp - s.dmg);
+                attacker.ultCharge = Math.min(100, attacker.ultCharge + 20);
+                s.active = false; playSound('hit');
+                for (let k = 0; k < 15; k++) particles.push(new Spark(s.x, s.y, s.color, 1.5));
+            }
+        }
+    }
+}
+
+let floatingTexts = [];
+const spellNames = {
+    'Гарри Поттер':   { cast: 'Экспеллиармус!', ult: 'Экспекто Патронум!' },
+    'Гермиона':       { cast: 'Ступефай!',      ult: 'Вингардиум Левиоса!' },
+    'Рон Уизли':      { cast: 'Инсендио!',      ult: 'Бомбарда Максима!' },
+    'Волан-де-Морт':  { cast: 'Авада Кедавра!', ult: 'Морсмордре!' },
+    'Беллатриса':     { cast: 'Круцио!',        ult: 'Конфринго!' },
+    'Драко Малфой':   { cast: 'Риктусемпра!',   ult: 'Серпенсортиа!' }
+};
+
+function spawnSpellLabel(wizard, text, color) {
+    floatingTexts.push({ x: wizard.x, y: wizard.y - 85, text: text, color: color, alpha: 1 });
+}
+
+const origCastSpell = Wizard.prototype.castSpell;
+Wizard.prototype.castSpell = function() {
+    const prevTimer = this.castTimer;
+    origCastSpell.apply(this, arguments);
+    if (this.castTimer > prevTimer) {
+        const label = (spellNames[this.name] && spellNames[this.name].cast) || 'Люмос!';
+        spawnSpellLabel(this, label, this.spellColor);
+    }
+};
+
+const origActivateShield = Wizard.prototype.activateShield;
+Wizard.prototype.activateShield = function() {
+    const prevShield = this.shieldTimer;
+    origActivateShield.apply(this, arguments);
+    if (this.shieldTimer > prevShield) {
+        spawnSpellLabel(this, 'Протего!', '#4da6ff');
+    }
+};
+
+[Harry, Hermione, Ron, Voldemort, Bellatrix, Malfoy].forEach(HeroClass => {
+    const origUlt = HeroClass.prototype.useUltimate;
+    HeroClass.prototype.useUltimate = function() {
+        const wasReady = this.ultCharge >= 100;
+        origUlt.apply(this, arguments);
+        if (wasReady && this.ultCharge === 0) {
+            const label = (spellNames[this.name] && spellNames[this.name].ult) || 'Максима!';
+            spawnSpellLabel(this, label, '#ffd700');
+        }
+    };
+});
+
+
+let lastTimestamp = 0;
+let lastEarnedPoints = 0;
+
+function animate(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const rawSec = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
+    lastTimestamp = timestamp;
+    const paused = isUIOverlayOpen();
+    const dt = paused ? 0 : rawSec * 60;
+    simTime += dt;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawArenaBackground();
+    updateAndDrawDementors(dt);
+
+    if (!showStartScreen && !paused) {
+        snitch.update([p1, p2], dt);
+    }
+    snitch.draw();
+
+    if (p1.hp > 0) { p1.update(p2, dt); p1.draw(dt); }
+    if (p2.hp > 0) { p2.update(p1, dt); p2.draw(dt); }
+
+    spells.forEach(s => { if (!paused) s.update(dt); s.draw(); });
+    if (!paused) {
+        checkCollisions();
+        spells = spells.filter(s => s.active);
+    }
+    updateAndDrawUltimates(dt);
+
+    if (clashEffect && clashEffect.timer > 0) {
+        clashEffect.timer -= dt;
+        ctx.save(); ctx.shadowBlur = 25; ctx.shadowColor = '#ffd700'; ctx.fillStyle = '#fffbe6';
+        ctx.beginPath(); ctx.arc(clashEffect.x, clashEffect.y, 12 + Math.sin(simTime) * 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y + 10); ctx.lineTo(clashEffect.x, clashEffect.y); ctx.lineTo(p2.x, p2.y + 10); ctx.stroke();
+        ctx.restore();
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        if (!paused) particles[i].update(dt);
+        particles[i].draw();
+        if (particles[i].alpha <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        if (!paused) { ft.y -= 0.8 * dt; ft.alpha -= 0.018 * dt; }
+        if (ft.alpha <= 0) { floatingTexts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = 'bold italic 14px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.shadowBlur = 8; ctx.shadowColor = ft.color; ctx.fillStyle = '#ffffff';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    if (showStartScreen) {
+        drawStartOverlay();
+    } else if (p1.hp <= 0 || p2.hp <= 0) {
+        if (!roundOver) {
+            roundOver = true;
+            const durationSec = (Date.now() - roundStartTime) / 1000;
+            if (p2.hp <= 0) {
+                p1Wins++;
+                if (gameMode === 'pve') {
+                    const hpBonus = Math.round(p1.hp * 5);
+                    const speedBonus = Math.max(0, Math.round((60 - durationSec) * 8));
+                    lastEarnedPoints = currentDiff.basePoints + hpBonus + speedBonus;
+                    totalScore += lastEarnedPoints;
+
+                    const bestKey = 'best_score_' + GAME_ID;
+                    const prevBest = Number(localStorage.getItem(bestKey) || 0);
+                    if (totalScore > prevBest) {
+                        localStorage.setItem(bestKey, String(totalScore));
+                        setTimeout(() => {
+                            if (typeof LeaderboardAPI !== 'undefined') {
+                                LeaderboardAPI.showGameOverModal(GAME_ID, totalScore, durationSec);
+                            }
+                        }, 600);
+                    }
+                }
+            } else {
+                p2Wins++;
+                lastEarnedPoints = 0;
+            }
+            updateScoreUI();
+        }
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.68)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffd700'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
+        const winner = p2.hp <= 0 ? `Победил ${p1.name}!` : `Победил ${p2.name}!`;
+        ctx.fillText(`${winner} Нажмите «Реванш»`, canvas.width / 2, canvas.height / 2 - 10);
+        if (gameMode === 'pve' && p2.hp <= 0) {
+            ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 16px sans-serif';
+            ctx.fillText(`+${lastEarnedPoints} очков за победу (Всего: ${totalScore})`, canvas.width / 2, canvas.height / 2 + 24);
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+// === ВОЛШЕБНАЯ МУЗЫКАЛЬНАЯ ШКАТУЛКА ===
+let musicPlaying = false, musicTimer = null, noteIndex = 0;
+const musicBoxMelody = [
+    [329.63, 400], [493.88, 600], [587.33, 200], [554.37, 400], [493.88, 800],
+    [739.99, 400], [659.25, 1000], [554.37, 1000],
+    [493.88, 600], [587.33, 200], [554.37, 400], [466.16, 800], [523.25, 400], [329.63, 1200],
+    [329.63, 400], [493.88, 600], [587.33, 200], [554.37, 400], [493.88, 800],
+    [739.99, 400], [880.00, 800], [830.61, 400], [783.99, 800], [622.25, 400],
+    [783.99, 600], [739.99, 200], [698.46, 400], [311.13, 800], [587.33, 400], [493.88, 1200]
+];
+
+function playCelestaNote(freq) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
+    const overtone = audioCtx.createOscillator(), overtoneGain = audioCtx.createGain();
+    overtone.type = 'triangle'; overtone.frequency.setValueAtTime(freq * 2, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+    overtoneGain.gain.setValueAtTime(0.001, now);
+    overtoneGain.gain.linearRampToValueAtTime(0.025, now + 0.01);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    overtone.connect(overtoneGain); overtoneGain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 1.4);
+    overtone.start(now); overtone.stop(now + 0.35);
+}
+
+function stepMusicBox() {
+    if (!musicPlaying) return;
+    const [freq, duration] = musicBoxMelody[noteIndex];
+    playCelestaNote(freq);
+    noteIndex = (noteIndex + 1) % musicBoxMelody.length;
+    musicTimer = setTimeout(stepMusicBox, duration);
+}
+
+function toggleMusic() {
+    musicPlaying = !musicPlaying;
+    const btn = document.getElementById('music-btn');
+    if (musicPlaying) {
+        btn.textContent = '🎵 Музыка: Вкл'; btn.classList.add('active'); stepMusicBox();
+    } else {
+        btn.textContent = '🎵 Музыка: Выкл'; btn.classList.remove('active'); clearTimeout(musicTimer);
+    }
+}
+</script>
+</body>
+</html>
+
